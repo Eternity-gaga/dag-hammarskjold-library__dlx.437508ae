@@ -1058,48 +1058,6 @@ class Marc(object):
 
                 for record in auth.list_attached():
                     def do_update():
-                        try:
-                            if isinstance(record, Auth) and auth.id in [x.id for x in record.list_attached(usage_type='auth')]:
-                                # prevent feedback loops
-                                record.commit(user=auth.user, auth_check=False, update_attached=False)
-                                return
-
-                            # if the heading field tag changed, change the tag in linked record
-                            if self.heading_field.tag != Auth(previous_state).heading_field.tag:
-                                for field in record.datafields:
-                                    for subfield in filter(lambda x: hasattr(x, 'xref'), field.subfields):
-                                        if subfield.xref == self.id:
-                                            new_tag = field.tag[0] + self.heading_field.tag[1:]
-                                            field.tag = new_tag
-
-                            # if any subfields have been deleted, delete them from the linked record
-                            codes_removed = []
-
-                            for subfield in Auth(previous_state).heading_field.subfields:   
-                                if subfield.code not in [x.code for x in self.heading_field.subfields]:
-                                    codes_removed.append(subfield.code)
-
-                            for linked_field in record.datafields:
-                                if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]:                                        
-                                    linked_field.subfields = [x for x in linked_field.subfields if x.code not in codes_removed]
-
-                            # if any subfields have been added, add them to the linked record
-                            codes_added = []
-
-                            for subfield in self.heading_field.subfields:  
-                                if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
-                                    codes_added.append(subfield.code)
-                                    
-                            if codes_added:
-                                for linked_field in record.datafields:
-                                    if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
-                                        for code in codes_added:
-                                            linked_field.subfields.append(Linked(code, self.id))
-
-                            record.commit(user=auth.user, auth_check=False)
-                        except Exception as err:
-                            LOGGER.exception(err)
-                            raise err
 
                         # for debugging
                         DB.handle['auth_linked_update_log'].insert_one({'record_type': record.record_type, 'record_id': record.id, 'action': 'updated', 'triggered_by': auth.id, 'time': datetime.now(timezone.utc)})
