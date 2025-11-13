@@ -2261,7 +2261,19 @@ class Datafield(Field):
         return next((sub.xref for sub in filter(lambda x: hasattr(x, 'xref') and x.code == code, self.subfields)), None)
 
     def get_subfields(self, code):
-        return filter(lambda x: x.code == code, self.subfields)
+        """Returns all subfields in the datafield that match the given code.
+    
+        Parameters
+        ----------
+        code : str
+            The subfield code to match
+        
+        Returns
+        -------
+        list
+            List of matching Subfield objects
+        """
+        return [sub for sub in self.subfields if sub.code == code]
 
     def get_subfield(self, code, place=None):
         if place is None or place == 0:
