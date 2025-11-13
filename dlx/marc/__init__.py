@@ -2438,12 +2438,20 @@ class Linked(Subfield):
 
     @property
     def value(self):
-        value = Auth.lookup(self.xref, self.code)
-        
-        if not value:
-            warn(f'Linked authority {self.xref} not found')
-            
-        return value
+        """Returns the authority-controlled value for this linked subfield.
+    
+        The value is looked up from the authority record cache. If not found in cache,
+        it will be retrieved from the authority record and cached.
+    
+        Returns
+        -------
+        str
+            The authority-controlled value
+        """
+        if self._value is None:
+            self._value = Auth.lookup(self.xref, self.code)
+    
+        return self._value
 
     def translated(self, language):
         return Auth.lookup(self.xref, self.code, language)
