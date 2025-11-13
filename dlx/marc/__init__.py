@@ -382,7 +382,19 @@ class MarcSet():
     def to_csv(self, *, write_id=True) -> str:
         return self.to_table(write_id=write_id).to_csv()
     
-    def to_tsv(self, *, write_id=True) -> str:
+    def to_tsv(self, *, write_id=True) ->str:
+        """Converts the MarcSet to a TSV (Tab-Separated Values) string representation
+    
+        Parameters
+        ----------
+        write_id : bool, optional
+            If True, includes the record ID in the output (default: True)
+        
+        Returns
+        -------
+        str
+            The TSV string representation of the MarcSet
+        """
         return self.to_table(write_id=write_id).to_tsv()
 
 class BibSet(MarcSet):
