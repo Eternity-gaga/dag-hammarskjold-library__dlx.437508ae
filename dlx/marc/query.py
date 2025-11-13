@@ -555,10 +555,6 @@ class Query():
     def to_json(self):
         return dumps(self.compile())
 
-    def to_string(self):
-        for c in self.conditions:
-            pass
-
 class QueryDocument(Query):
     def __init__(self, *args, **kwargs):
         warn('dlx.marc.QueryDocument is deprecated. Use dlx.marc.Query instead', DeprecationWarning)
