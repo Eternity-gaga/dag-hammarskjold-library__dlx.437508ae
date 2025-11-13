@@ -1517,7 +1517,7 @@ class Marc(object):
                 ind1, ind2 = [x.replace('\\', ' ') for x in rest[:2]]
                 field = Datafield(record_type=cls.record_type, tag=tag, ind1=ind1, ind2=ind2)
                 ambiguous = []
-                
+            
                 # capture the xref from subfield $0, if exists
                 if match := re.search(r'\$0(\d+)', rest[2:]):
                     xref = int(match.group(1))
@@ -1535,14 +1535,14 @@ class Marc(object):
                         field.set(code, value, place='+', auth_control=auth_control)
                     except(AmbiguousAuthValue):
                         ambiguous.append(Literal(code, value))
-                
+            
                 # attempt to use multiple subfields to resolve ambiguity
                 if ambiguous:
                     if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
                         field.set(code, xref, place='+', auth_control=auth_control)
                     else:
                         raise AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.value for x in ambiguous]))
-            
+        
                 # remove subfield $0
                 if delete_subfield_zero:
                     field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
