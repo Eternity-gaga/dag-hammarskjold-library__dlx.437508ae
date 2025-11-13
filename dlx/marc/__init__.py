@@ -2272,9 +2272,14 @@ class Datafield(Field):
                 return sub
 
     def delete_subfield(self, code: str):
-        self.subfields = [x for x in self.subfields if x != code]
-
-        return self
+        """Deletes all subfields with the given code from the datafield.
+    
+        Parameters
+        ----------
+        code : str
+            The subfield code to delete
+        """
+        self.subfields = list(filter(lambda x: x.code != code, self.subfields))
 
     def set(self, code, new_val, *, ind1=None, ind2=None, place=0, auth_control=True):
         if not new_val and not ind1 and not ind2:
