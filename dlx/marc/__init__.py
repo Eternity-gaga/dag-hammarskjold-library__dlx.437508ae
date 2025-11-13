@@ -2124,7 +2124,7 @@ class History():
         self = cls()
         handle = DB.handle[self.record_type + '_history']
 
-        for doc in handle.find({'deleted.time': {'$gte': date_from, '$lt': date_to}}):
+        for doc in handle.find({'deleted.time': {'$gte': date_from, '$lte': date_to}}):
             if d:= doc.get('deleted'):
                 yield doc['_id']
 
