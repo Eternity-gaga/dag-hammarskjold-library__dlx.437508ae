@@ -1934,20 +1934,40 @@ class Auth(Marc):
             raise Exception('Invalid usage_type')
 
     def list_attached(self, usage_type=None):
-        """List the records attached to this auth record"""
-
-        def list_records(lookup_class, xref: int) -> list[Marc]:
-            tags = list(Config.bib_authority_controlled.keys()) if lookup_class == BibSet else list(Config.auth_authority_controlled.keys())
-            return [record for tag in tags for record in lookup_class.from_query({f'{tag}.subfields.xref': xref})]
-
-        if usage_type == 'bib':
-            return list_records(BibSet, self.id)
-        elif usage_type == 'auth':
-            return list_records(AuthSet, self.id)
-        elif usage_type is None:
-            return [record for cls in (BibSet, AuthSet) for record in list_records(cls, self.id)]
-        else:
-            raise Exception('Invalid "usage_type"')
+        """List the records attached to this auth record
+    
+        Parameters
+        ----------
+        usage_type : str, optional
+            If 'bib', returns only Bib records
+            If 'auth', returns only Auth records
+            If None (default), returns both
+        
+        Returns
+        -------
+        list
+            List of Marc records (Bib or Auth) that reference this authority
+        """
+        if not self.id:
+            return []
+        
+        records = []
+    
+        # Handle Bib records if requested
+        if usage_type is None or usage_type == 'bib':
+            bib_tags = list(Config.bib_authority_controlled.keys())
+            if bib_tags:
+                query = {'$or': [{f'{tag}.subfields.xref': self.id} for tag in bib_tags]}
+                records.extend(BibSet.from_query(query))
+    
+        # Handle Auth records if requested        
+        if usage_type is None or usage_type == 'auth':
+            auth_tags = list(Config.auth_authority_controlled.keys())
+            if auth_tags:
+                query = {'$or': [{f'{tag}.subfields.xref': self.id} for tag in auth_tags]}
+                records.extend(AuthSet.from_query(query))
+            
+        return records
 
     def merge(self, *, user, losing_record):
         if not isinstance(losing_record, Auth):
