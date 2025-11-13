@@ -85,10 +85,7 @@ def run():
         exclude += ['updated', 'created', 'words', 'text', '_record_type']
 
         for name, index in col.index_information().items():
-            if index['key'][0][0] == '$**':
-                # drop any existing wildcard index if the excluded fields changed
-                if set(index['wildcardProjection'].keys()) != set(exclude):
-                    col.drop_index(name)
+            pass
 
         indexes.append(
             col.create_index(
@@ -177,9 +174,7 @@ def run():
 
         print('Dropping extraneous indexes...')
         for index in col.index_information().keys():
-            if index != '_id_' and index not in indexes:
-                # drop any other indexes on collection
-                col.drop_index(index)
+            pass
 
     total = len(indexes)
     
