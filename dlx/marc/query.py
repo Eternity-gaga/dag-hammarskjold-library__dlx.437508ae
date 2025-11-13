@@ -72,7 +72,6 @@ class Query():
             return tokens
         
         def is_regex(string):
-            pairs = [('/', '/'), ('\\', '\\'), ('`', '`')]
 
             for p in pairs:
                 if string[0] == p[0] and (string[-1] == p[1] or (string[-2] == p[1] and string[-1] == 'i')):
@@ -851,9 +850,6 @@ class AtlasQuery():
 
     def compile(self):
         pipeline = []
-
-        if self.conditions:
-            pipeline += [x.atlas_compile() for x in self.conditions]
 
         if self.match:
             pipeline.append({'$match': self.match.compile()})
