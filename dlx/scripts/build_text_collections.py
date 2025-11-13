@@ -26,9 +26,6 @@ def run():
     DB.connect(args.connect, database=args.database)
     
     cls = BibSet if args.type == 'bib' else AuthSet
-    start = int(args.start) or 0
-    end = list(cls.from_query({}, sort=[('_id', -1)], limit=1).records)[0].id if DB.database_name != 'testing' else 1 # doesn't work in the test for some reason
-    inc = 10000
     tags = set()
     exclude_fields = [] #list(Config.bib_logical_fields.keys() if args.type == 'bib' else Config.auth_logical_fields.keys())
     exclude_fields += ['words', 'text']
@@ -43,7 +40,6 @@ def run():
         # records
         updates, record_updates, start_time = {}, [], time.time()
         to_set = {}
-        seen = {}
 
         for record in cls.from_query({'$and': [{'_id': {'$gte': i}}, {'_id': {'$lte': i + inc}}]}):
             all_text, all_words, tagindex = [], [], {}
@@ -56,7 +52,6 @@ def run():
                 text = ' '.join(filter(None, [x.value for x in field.subfields]))
                 scrubbed = Tokenizer.scrub(text)
                 all_text.append(scrubbed)
-                words = list(Counter(Tokenizer.tokenize(scrubbed)).keys())
                 all_words += words
 
                 # skip if exists 
@@ -67,7 +62,6 @@ def run():
                 # add to seen index
                 seen.setdefault(field.tag, {})
                 seen[field.tag].setdefault(text, {})
-                seen[field.tag][text]['subfields'] = [{'code': x.code, 'value': x.value} for x in field.subfields if x.value]
 
                 updates.setdefault(field.tag, [])
                 
@@ -111,7 +105,6 @@ def run():
 
             # whole record text 
             all_text = ' ' + ' '.join(all_text) + ' '
-            count = Counter(all_words)
             words = list(count.keys())
            
             if record.data.get('text') != all_text:
@@ -126,7 +119,6 @@ def run():
         print('\u2713' + str(int(time.time() - start_time)) + 's', end='', flush=True)
 
         for tag in updates.keys():
-            col = DB.handle[f'_index_{tag}']
             found = False
             
             if updates[tag]:
