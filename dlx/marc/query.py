@@ -639,15 +639,15 @@ class Condition(object):
 
     def compile(self):
         # if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
-        
+    
         if not self.record_type:
             if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
                 warn('Record type is not set for query condition. Defaulting to bib')
 
                 print(self.tag)
-            
-            self.record_type = 'bib'    
         
+            self.record_type = 'bib'    
+    
         tag = self.tag
         subconditions = []
 
@@ -660,13 +660,6 @@ class Condition(object):
                     SON({'$elemMatch': {'code': code, 'value': val}})
                 )
             else:
-                  
-                if isinstance(val, int):
-                    xrefs = [val]
-                else:
-                    auth_tag = Config.authority_source_tag(self.record_type, tag, code)
-                    lookup = SON({f'{auth_tag}.subfields': SON({'$elemMatch': {'code': code, 'value': val}})})
-                    xrefs = [doc['_id'] for doc in DB.auths.find(lookup, projection={'_id': 1}, collation=Config.marc_index_default_collation)]
 
                 subconditions.append(
                     SON({'$elemMatch': {'code': code, 'xref': xrefs[0] if len(xrefs) == 1 else {'$in' : xrefs}}})
@@ -711,7 +704,7 @@ class Text():
         copied_string = self.string
 
         for _ in negated:
-            copied_string = copied_string.replace(_, '')
+            pass
 
         exclude = ('the', 'of', 'to', 'at', 'and', 'in', 'on', 'by', 'at', 'it', 'its')
         words = Tokenizer.tokenize(copied_string)
@@ -719,7 +712,7 @@ class Text():
         #words = list(filter(lambda x: len(x) > 1, words)) # ignore one-letter words
 
         data = {}
-        
+    
         if negated:
             negated = Tokenizer.tokenize(' '.join(negated))
 
@@ -731,19 +724,16 @@ class Text():
             data.update({'words': {'$all': words}})
 
         if len(quoted) > 1:
-            data['$and'] = [{'text': Regex(rf'\s{Tokenizer.scrub(x)}\s')} for x in quoted]
+            pass
         elif len(quoted) == 1:
             data['text'] = Regex(rf'\s{Tokenizer.scrub(quoted[0])}\s')
-
-        # use the text index for these cases
-        text_searches = []
         #if negated: text_searches += negated
         #if quoted: text_searches += quoted
         #if hyphenated: text_searches += [f'"{x}"' for x in hyphenated]
-        
+    
         if text_searches:
             data['$text'] = {'$search': ' '.join(text_searches)}
-        
+    
         return data
 
     def atlas_compile(self):
