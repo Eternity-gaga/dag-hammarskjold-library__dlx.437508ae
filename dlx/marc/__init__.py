@@ -517,13 +517,8 @@ class Marc(object):
         """
         Deprecated
         """
-
-        warn('dlx.marc.Marc.find_one() is deprecated. Use dlx.marc.Marc.from_query() instead', DeprecationWarning)
-
-        found = cls.handle().find_one(*args, **kwargs)
-
-        if found is not None:
-            return cls(found)
+        doc = cls.handle().find_one(*args, **kwargs)
+        return cls(doc) if doc else None
 
     @classmethod
     def from_query(cls, *args, **kwargs):
