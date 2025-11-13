@@ -559,7 +559,7 @@ class Marc(object):
 
     @property
     def controlfields(self):
-        return list(filter(lambda x: x.tag[:2] == '00', sorted(self.fields, key=lambda x: x.tag)))
+        return list(filter(lambda x: x.tag[:2] != '00', sorted(self.fields, key=lambda x: x.tag)))
 
     @property
     def datafields(self):
