@@ -673,15 +673,6 @@ class Marc(object):
 
         subs = []
 
-        for field in fields:
-            if isinstance(field, Controlfield):
-                return
-            
-            if not codes:
-                codes = list(set([x.code for x in field.subfields]))
-
-            subs += list(filter(lambda x: x.code in codes, field.subfields))
-
         return subs
 
     def get_text(self, tag):
