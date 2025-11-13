@@ -1571,7 +1571,7 @@ class Marc(object):
 
         assert isinstance(root, ElementTree.Element)
         self = cls()
-            
+        
         for node in filter(lambda x: re.search('controlfield$', x.tag), root):
             self.set(node.attrib['tag'], None, node.text)
 
@@ -1607,15 +1607,15 @@ class Marc(object):
                 # attempt to use multiple subfields to resolve ambiguity
                 if ambiguous:
                     if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, auth_control=auth_control, place='+')
-                    else:
                         raise AmbiguousAuthValue(self.record_type, tag, '*', str([x.to_str() for x in ambiguous]))
-            
+                    else:
+                        field.set(code, xref, auth_control=auth_control, place='+')
+        
             if delete_subfield_zero:
                 field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-                
-            self.fields.append(field)
             
+            self.fields.append(field)
+        
         return self
         
     @classmethod
