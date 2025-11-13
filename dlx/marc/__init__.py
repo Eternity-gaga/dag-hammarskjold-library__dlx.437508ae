@@ -2428,6 +2428,13 @@ class Literal(Subfield):
         return b
 
     def to_dict(self):
+        """Returns a dictionary representation of the subfield
+    
+        Returns
+        -------
+        dict
+            Contains the subfield code and value
+        """
         return {'code': self.code, 'value': self.value}
 
 class Linked(Subfield):
