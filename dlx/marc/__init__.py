@@ -756,22 +756,20 @@ class Marc(object):
 
     def delete_field(self, tag_or_field, place=0):
         if isinstance(tag_or_field, (Controlfield, Datafield)):
-            # arg is a field
             field = tag_or_field
             self.fields = [f for f in self.fields if f != field]
 
         elif isinstance(place, int):
-            # arg is a tag
             tag = tag_or_field
             i, j = 0, 0
 
             for i, field in enumerate(self.fields):
+                j += 1
                 if field.tag == tag:
                     if j == place:
                         del self.fields[i]
                         return self
 
-                    j += 1
         else:
             raise Exception('Invalid place')
 
