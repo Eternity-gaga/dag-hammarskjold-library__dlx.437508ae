@@ -698,8 +698,16 @@ class AuthCondition(Condition):
 
 class Text():   
     def __init__(self, string='', *, record_type=None, modifier=None):
+        """Initialize a text search condition
+    
+        Args:
+            string: The text search string
+            record_type: Optional, either 'bib' or 'auth' to specify record type
+            modifier: Optional modifier like 'not' to negate the condition
+        """
         self.string = string
         self.record_type = record_type
+        self.modifier = modifier
     
     def compile(self):
         # new text search
