@@ -68,7 +68,7 @@ class Identifier(object):
     def to_str(self):
         return str({'type': self.type, 'value': self.value})
 
-class File(object):
+class File():
     @classmethod    
     def import_from_path(cls, path, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
         fh = open(path, 'rb')
