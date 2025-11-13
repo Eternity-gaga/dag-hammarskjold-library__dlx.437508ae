@@ -1560,7 +1560,7 @@ class Marc(object):
     
     @classmethod
     def from_csv(cls, string: str, auth_control=False, delete_subfield_zero=True):
-        rows = [row for row in csv.reader(string.split('\n'))]
+        rows = [row for row in csv.reader(string.split('\n')) if row]
 
         return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
 
