@@ -1742,8 +1742,6 @@ class Auth(Marc):
         auths = AuthSet.from_query(query.compile(), projection={'_id': 1})
         xrefs = [r.id for r in list(auths)]
 
-        Auth._xcache.setdefault(value, {}).setdefault(auth_tag, {})[code] = xrefs
-
         return xrefs
 
     @classmethod
