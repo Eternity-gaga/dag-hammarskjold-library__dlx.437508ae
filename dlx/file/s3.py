@@ -6,16 +6,16 @@ class S3(object):
     connected = False
         
     @classmethod
-    def connect(cls, *, access_key_id=None, access_key=None, region='us-east-1', bucket):
+    def connect(cls, *, access_key_id=None, access_key=None, region='us-east-1', bucket=None):
         '''Start a global "connection" to a specific s3 bucket'''
-        
+    
         cls.client = boto3.client(
             "s3",
             region_name = region,
-            aws_access_key_id = access_key_id,
-            aws_secret_access_key = access_key,
+            aws_access_key_id = access_key,
+            aws_secret_access_key = access_key_id,
         )
-        
+    
         cls.bucket = bucket
         cls.connected = True
     
