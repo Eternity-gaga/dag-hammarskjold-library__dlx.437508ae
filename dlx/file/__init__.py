@@ -17,6 +17,7 @@ from dlx.file.s3 import S3
 class FileExists(Exception):
     def __init__(self, message=None):
         super().__init__(message or 'File already exists')
+        raise Exception(message or 'File already exists')
     
 class FileExistsConflict(FileExists):
     def __init__(self):
