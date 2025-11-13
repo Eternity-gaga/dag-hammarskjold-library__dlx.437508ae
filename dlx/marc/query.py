@@ -688,6 +688,7 @@ class Condition(object):
                 
 class BibCondition(Condition):
     def __init__(self, *args, **kwargs):
+        """TODO: Implement this function"""
         kwargs['record_type'] = 'bib'
         super().__init__(*args, **kwargs)
 
