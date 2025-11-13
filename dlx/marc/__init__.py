@@ -47,12 +47,11 @@ class AuthInUse(Exception):
 
 class Decorators():
     def check_connected(method):
+        """Decorator that checks if database connection is active before executing method"""
         def wrapper(*args, **kwargs):
-            if not DB.connected:
-                raise Exception('Must be connected to DB before exececuting this function')
-                
+            if not hasattr(DB, 'handle') or DB.handle is None:
+                raise Exception('Database connection not established')
             return method(*args, **kwargs)
-
         return wrapper
 
 ### Set classes
