@@ -108,9 +108,35 @@ class File(object):
         )
         
     @classmethod
-    def import_from_binary(cls, data, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
+    def import_from_binary(cls, data, *, identifiers, languages, mimetype,
+        source, filename=None, overwrite=False, user=None):
+        """Import a file from binary data.
+    
+        Parameters
+        ----------
+        data : bytes
+            The binary data of the file to import
+        identifiers : list(dlx.file.Identifier)
+        languages : list(str)
+            The ISO 639-1 code(s) of the content language(s)
+        mimetype : str
+            Must be a value recognized by s3, otherwise the upload will fail
+        source : str
+            Name of the process that called the import
+        filename : str
+            Filename recomended for use on download (optional)
+        overwrite : bool
+            Ignore exisiting file exceptions and overwrite the data and file
+        user : str
+            User who is importing the file (optional)
+        
+        Returns
+        -------
+        If succesful, returns the File object. If unsuccesful, raises an exception.
+        """
+        fh = BytesIO(data)
         return cls.import_from_handle(
-            BytesIO(data), 
+            fh, 
             filename=filename, 
             identifiers=identifiers, 
             languages=languages, 
@@ -118,7 +144,7 @@ class File(object):
             source=source,
             overwrite=overwrite,
             user=user
-    )
+        )
         
     @classmethod
     def import_from_handle(cls, handle, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
