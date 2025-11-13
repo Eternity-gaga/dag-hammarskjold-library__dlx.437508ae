@@ -471,33 +471,23 @@ class Marc(object):
         """
         Deprecated
         """
-
         warn('dlx.marc.Marc.match() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
-
-        pymongo_kwargs = {}
-
-        if 'filter' in kwargs:
-            pymongo_kwargs['filter'] = kwargs['filter']
-        else:
-            pymongo_kwargs['filter'] = QueryDocument(*matchers).compile()
-
-        if 'project' in kwargs:
-            projection = {}
-
-            for tag in kwargs['project']:
-                projection[tag] = 1
-
-            pymongo_kwargs['projection'] = projection
-
-        # sort only works on _id field
-        for arg in ('limit', 'skip', 'sort'):
-            if arg in kwargs:
-                pymongo_kwargs[arg] = kwargs[arg]
-
-        cursor = cls.handle().find(**pymongo_kwargs)
-
-        for doc in cursor:
-            yield cls(doc)
+    
+        conditions = []
+        for matcher in matchers:
+            if isinstance(matcher, Matcher):
+                # Convert old Matcher objects to Conditions
+                conditions.append(Condition(matcher.tag, matcher.value, record_type=cls.record_type))
+            elif isinstance(matcher, Condition):
+                conditions.append(matcher)
+            else:
+                raise ValueError("Invalid matcher type")
+    
+        if not conditions:
+            return None
+        
+        query = Query(*conditions)
+        return cls.from_query(query.compile(), **kwargs)
 
     @classmethod
     def find(cls, *args, **kwargs):
