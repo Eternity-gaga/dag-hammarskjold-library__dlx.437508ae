@@ -352,12 +352,9 @@ class MarcSet():
             # field names in the table header are the in the form of f{place}.{tag}${subfield_code}
             # each record is one table row
             i += 1
-            
+        
             if write_id:
                 table.set(i, '1.001', str(record.id))
-            elif field := record.get_field('001'):
-                table.set(i, '1.001', field.value)
-                # ignore any other controlfields
 
             for tag in [x for x in record.get_tags() if not re.match('00', x)]:
                 for place, field in enumerate(record.get_fields(tag)):
@@ -367,10 +364,10 @@ class MarcSet():
 
                     for subfield in field.subfields:
                         table.set(i, f'{place}.{field.tag}${subfield.code}', subfield.value)
-                        
+                    
                         if hasattr(subfield, 'xref'):
                             xref = subfield.xref
-                    
+                
                     if xref:
                         table.set(i, f'{place}.{field.tag}$0', str(xref))
 
