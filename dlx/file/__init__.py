@@ -263,20 +263,6 @@ class File(object):
             extension
         )
             
-    ###
-    
-    @classmethod
-    def find(cls, query, *args, **kwargs):
-        for doc in DB.files.find(query, *args, **kwargs):
-            yield(File(doc))
-            
-    @classmethod
-    def find_one(cls, query, *args, **kwargs):
-        doc = DB.files.find_one(query, *args, **kwargs)
-        
-        if doc:
-            return File(doc)
-        
     @classmethod
     def from_id(cls, idx):
         return cls.find_one({'_id': idx})
@@ -356,12 +342,6 @@ class File(object):
         
     def validate(self):
         jsonschema.validate(instance=self.to_dict(), schema=Config.jfile_schema, format_checker=jsonschema.FormatChecker())
-        
-    def commit(self):
-        self.updated = datetime.now(timezone.utc)
-        self.validate()
-
-        return DB.files.replace_one({'_id': self.id}, self.to_bson(), upsert=True)
         
     def to_bson(self):
         data = SON(
