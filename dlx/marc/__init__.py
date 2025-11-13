@@ -785,11 +785,52 @@ class Marc(object):
     ### store
 
     def validate(self):
-        try:   
-            jsonschema.validate(instance=self.to_dict(), schema=Config.jmarc_schema, format_checker=jsonschema.FormatChecker())
-        except jsonschema.exceptions.ValidationError as e:
-            msg = '{} in {} : {}'.format(e.message, str(list(e.path)), self.to_json())
-            raise jsonschema.exceptions.ValidationError(msg)
+        """Validates the MARC record structure and content.
+    
+        Raises
+        ------
+        Exception
+            If the record fails validation
+        """
+        # Check for required fields
+        if not self.get_value('000'):
+            raise Exception('Record missing leader (000 field)')
+    
+        if not self.get_value('001'):
+            raise Exception('Record missing control number (001 field)')
+    
+        # Validate field tags and structure
+        for field in self.fields:
+            # Check tag format
+            if not re.match(r'^\d{3}$', field.tag):
+                raise Exception(f'Invalid field tag: {field.tag}')
+            
+            if field.tag.startswith('00'):
+                # Control field validation
+                if not isinstance(field, Controlfield):
+                    raise Exception(f'Control field {field.tag} must be Controlfield type')
+            else:
+                # Data field validation
+                if not isinstance(field, Datafield):
+                    raise Exception(f'Data field {field.tag} must be Datafield type')
+                
+                # Validate indicators
+                if field.ind1 not in (' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'):
+                    raise Exception(f'Invalid indicator 1 in field {field.tag}: {field.ind1}')
+                
+                if field.ind2 not in (' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'):
+                    raise Exception(f'Invalid indicator 2 in field {field.tag}: {field.ind2}')
+                
+                # Validate subfields
+                for subfield in field.subfields:
+                    if not re.match(r'^[a-z0-9]$', subfield.code):
+                        raise Exception(f'Invalid subfield code in field {field.tag}: {subfield.code}')
+                    
+                    # Check authority control if applicable
+                    if (Config.is_authority_controlled(self.record_type, field.tag, subfield.code) and 
+                        isinstance(subfield, Linked) and 
+                        not Auth.lookup(subfield.xref, subfield.code)):
+                        raise InvalidAuthXref(self.record_type, field.tag, subfield.code, subfield.xref)
     
     @Decorators.check_connected
     def commit(self, user='admin', auth_check=True, update_attached=True):
