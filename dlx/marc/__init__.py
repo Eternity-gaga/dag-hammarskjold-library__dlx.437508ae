@@ -1291,8 +1291,8 @@ class Marc(object):
 
                 else:
                     for j, sub in enumerate(field.subfields):
-                        if overwrite or not self.get_value(field.tag, sub.code, address=[i, j]):
-                            self.set(field.tag, sub.code, getattr(sub, 'xref', None) or sub.value, address=[i, j])
+                        if not self.get_value(field.tag, sub.code, address=[i, j]) or overwrite:
+                            self.set(field.tag, sub.code, sub.value or getattr(sub, 'xref', None), address=[i, j])
 
         return self
 
