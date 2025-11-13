@@ -39,24 +39,20 @@ class Table():
         return cls(lol)
         
     def __init__(self, list_of_lists=None, **kwargs):
-        self.index = {} # data structure that stores the table
-        self.header = [] # list of field names for the header
-        
-        # todo: put this in a class method that instantiates the object
+        """Initialize a Table object with optional list of lists data"""
+        self.header = []
+        self.index = {}
+    
         if list_of_lists:
-            self.header = list_of_lists[0]
-            rowx = 0
-
-            for row in list_of_lists[1:len(list_of_lists)]:
-                self.index[rowx] = {}
-                cellx = 0
-
-                for cell in row:
-                    field_name = self.header[cellx]
-                    self.index[rowx][field_name] = cell
-                    cellx += 1
-                
-                rowx += 1
+            # Assume first row is header if not empty
+            if list_of_lists and list_of_lists[0]:
+                self.header = list_of_lists[0]
+            
+                # Add remaining rows to index
+                for rowx, row in enumerate(list_of_lists[1:], start=1):
+                    for colx, value in enumerate(row):
+                        if colx < len(self.header):
+                            self.set(rowx, self.header[colx], value)
                 
     def set(self, rowx, field_name, value):
         self.index.setdefault(rowx, {})
