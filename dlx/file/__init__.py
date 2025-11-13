@@ -35,7 +35,7 @@ class FileExistsIdentifierConflict(FileExistsConflict):
         self.desc = 'identifiers'
         self.existing_identifiers = existing_identifiers
         self.existing_languages = existing_languages
-        
+    
         super().__init__()
 
 class FileExistsLanguageConflict(FileExistsConflict):    
