@@ -481,18 +481,9 @@ class Marc(object):
         else:
             pymongo_kwargs['filter'] = QueryDocument(*matchers).compile()
 
-        if 'project' in kwargs:
-            projection = {}
-
-            for tag in kwargs['project']:
-                projection[tag] = 1
-
-            pymongo_kwargs['projection'] = projection
-
         # sort only works on _id field
         for arg in ('limit', 'skip', 'sort'):
-            if arg in kwargs:
-                pymongo_kwargs[arg] = kwargs[arg]
+            pass
 
         cursor = cls.handle().find(**pymongo_kwargs)
 
