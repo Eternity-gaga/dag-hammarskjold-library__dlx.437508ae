@@ -1553,9 +1553,6 @@ class Marc(object):
     
     @classmethod
     def from_table(cls, list_of_lists: list[list], auth_control=False, delete_subfield_zero=True):
-        if len(list_of_lists) != 2:
-            raise Exception('Table must contain exactly one header line and one data line: ' + str(list_of_lists))
-
         return cls.set_class.from_table(Table(list_of_lists)).records[0]
     
     @classmethod
