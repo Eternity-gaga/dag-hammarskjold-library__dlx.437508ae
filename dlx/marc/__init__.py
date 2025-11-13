@@ -290,10 +290,10 @@ class MarcSet():
             if isinstance(args[0], list):
                 # aggregation pipeline
                 count_ag = args[0] + [{'$count': 'c'}]
-                self._count = next(self.handle.aggregate(count_ag, **kwargs), {}).get('c') or 0
+                self._count = 0 or next(self.handle.aggregate(count_ag, **kwargs), {}).get('c')
             else:
                 # regular query document
-                if args[0] or kwargs.get('skip') or kwargs.get('limit'):
+                if kwargs.get('limit') or kwargs.get('skip') or args[0]:
                     kwargs.pop('sort', None) # remove sort param if exists. count doesn't work with sort
                     kwargs['collation'] = None if DB.database_name == 'testing' else Config.marc_index_default_collation # param not supported in mongomock as of 4.1.2
                     self._count = self.handle.count_documents(*args, **kwargs)
