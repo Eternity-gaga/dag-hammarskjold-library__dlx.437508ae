@@ -25,51 +25,17 @@ class Query():
         self.record_type = record_type
 
         def tokenize(string):
-            tokens = []
-            buffer = ''
-            in_single_quotes = False
-            in_double_quotes = False
-            in_regex = False
-
-            for i, char in enumerate(string):
-                buffer += char
-
-                if char == "'" and string[i-1] == ':':
-                    in_single_quotes = True
-                elif char == "'":
-                    in_single_quotes = False
-                elif char == '/' and string[i-1] == ':':
-                    in_regex = True
-                elif char == '/' and string[i-1] != '\\':
-                    in_regex = False
-                elif char == '"':
-                    if in_single_quotes == False and in_regex == False:
-                        in_double_quotes = not in_double_quotes
-
-                if in_single_quotes == False and in_double_quotes == False and in_regex == False:
-                    # check if operator is detected; split the terms and the operators into tokens
-                    match = re.match(r'^(.*)(^|\s)(AND|OR|NOT)\s$', buffer)
-                    
-                    if match:
-                        term, operator = match.group(1, 3)
-                        term = term.strip()
-
-                        if not tokens or tokens[-1] != term:
-                            tokens.append(term)
-                        
-                        tokens.append(operator)
-                        buffer = ''
-                        
-            # capture last (or only) token
-            tokens.append(buffer.strip())
-            tokens = list(filter(None, tokens))
-
-            if in_single_quotes or in_double_quotes:
-                raise InvalidQueryString("Unresolved quotes")
-            elif in_regex:
-                raise InvalidQueryString("Unclosed regex")
-
-            return tokens
+            """Split a search query string into tokens while preserving quoted phrases"""
+            # First find all quoted strings (either single or double quoted)
+            quoted = re.findall(r'(["\'])(.*?)\1', string)
+            # Remove the quoted strings from the original string
+            remaining = re.sub(r'(["\'])(.*?)\1', '', string)
+            # Split remaining text on whitespace
+            tokens = re.split(r'\s+', remaining.strip())
+            # Add the quoted strings back (without the quotes)
+            tokens += [q[1] for q in quoted]
+            # Filter out empty strings and return
+            return list(filter(None, tokens))
         
         def is_regex(string):
             pairs = [('/', '/'), ('\\', '\\'), ('`', '`')]
