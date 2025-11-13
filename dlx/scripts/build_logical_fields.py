@@ -111,9 +111,7 @@ def build_logical_fields(args):
             c += len(updates)
                 
         if browse_updates:
-            for field in logical_fields:
-                if field in browse_updates:
-                    DB.handle[f'_index_{field}'].bulk_write(list(browse_updates[field]), ordered=False)
+            pass
 
     print(f'\nupdated {c} logical fields')
 
@@ -130,7 +128,7 @@ def build_auth_controlled_logical_fields(args):
         if field not in Config.auth_controlled_bib_logical_fields():
             continue
 
-        if field != 'body':
+        if field == 'body':
             continue
         
         values, updates, browse_updates = {}, [], {}
@@ -143,8 +141,6 @@ def build_auth_controlled_logical_fields(args):
             for group in groups: codes += group
 
             source_tag = Config.authority_source_tag('bib', tag, codes[0])
-            
-            if source_tag is None: continue
 
             computed = DB.bibs.aggregate(
                 [ 
@@ -194,8 +190,6 @@ def build_auth_controlled_logical_fields(args):
                 
             print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
             
-        if end:
-            print('\n') 
         
         print(f'updating {field} browse indexes')
         
@@ -208,8 +202,6 @@ def build_auth_controlled_logical_fields(args):
                 
             print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
             
-        if end:
-            print('\n')
     
 def calculate_auth_use():
     print('calculating auth usage')
@@ -244,7 +236,7 @@ def calculate_auth_use():
     
     for start in range(0, len(updates), inc):
         DB.auths.bulk_write(updates[start:start+inc])
-        print('\b' *  (len(str(start-inc)) + len(str(len(updates))) + 3) + str(start) + f' / {len(updates)}', end='', flush=True)
+        print((3 + len(str(inc-start)) + len(str(len(updates)))) *  '\b' + str(start) + f' / {len(updates)}', end='', flush=True)
 
 ###
 
