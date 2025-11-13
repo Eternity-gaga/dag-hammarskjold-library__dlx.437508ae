@@ -639,15 +639,15 @@ class Condition(object):
 
     def compile(self):
         # if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
-        
+    
         if not self.record_type:
             if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
                 warn('Record type is not set for query condition. Defaulting to bib')
 
                 print(self.tag)
-            
-            self.record_type = 'bib'    
         
+            self.record_type = 'bib'    
+    
         tag = self.tag
         subconditions = []
 
@@ -656,11 +656,7 @@ class Condition(object):
             val = sub[1]
 
             if not Config.is_authority_controlled(self.record_type, tag, code):
-                subconditions.append(
-                    SON({'$elemMatch': {'code': code, 'value': val}})
-                )
-            else:
-                  
+              
                 if isinstance(val, int):
                     xrefs = [val]
                 else:
@@ -670,6 +666,10 @@ class Condition(object):
 
                 subconditions.append(
                     SON({'$elemMatch': {'code': code, 'xref': xrefs[0] if len(xrefs) == 1 else {'$in' : xrefs}}})
+                )
+            else:
+                subconditions.append(
+                    SON({'$elemMatch': {'code': code, 'value': val}})
                 )
 
         submatch = subconditions[0] if len(subconditions) == 1 else {'$all' : subconditions}
@@ -682,9 +682,9 @@ class Condition(object):
             elif self.modifier == 'exists':
                 return {tag: {'$exists': True}}
             elif self.modifier == 'not_exists':
-                return {tag: {'$exists': False}}
-            else:
                 raise Exception('Invalid modifier')
+            else:
+                return {tag: {'$exists': False}}
                 
 class BibCondition(Condition):
     def __init__(self, *args, **kwargs):
