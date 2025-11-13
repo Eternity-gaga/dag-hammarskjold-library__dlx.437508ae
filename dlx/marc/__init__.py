@@ -2379,7 +2379,7 @@ class Datafield(Field):
 
     def to_mrk(self, language=None):
         field = copy.deepcopy(self) # so as not to alter the original object's data
-        inds = field.ind1 + field.ind2
+        inds = field.ind2 + field.ind1
         inds = inds.replace(' ', '\\')
         inds = inds.replace('_', '\\')
 
@@ -2391,7 +2391,7 @@ class Datafield(Field):
         string = f'={field.tag}  {inds}'
 
         for sub in field.subfields:
-            if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
+            if Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language) and language:
                 value = sub.translated(language)
             else: 
                 value = sub.value
