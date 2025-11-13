@@ -379,7 +379,19 @@ class MarcSet():
 
         return table
 
-    def to_csv(self, *, write_id=True) -> str:
+    def to_csv(self, *, write_id=True) ->str:
+        """Convert the MarcSet records to CSV format.
+    
+        Parameters
+        ----------
+        write_id : bool, optional
+            If True, includes record IDs in the output (default is True)
+        
+        Returns
+        -------
+        str
+            The CSV formatted string representation of the records
+        """
         return self.to_table(write_id=write_id).to_csv()
     
     def to_tsv(self, *, write_id=True) -> str:
