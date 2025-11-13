@@ -282,18 +282,34 @@ class File(object):
         return cls.find_one({'_id': idx})
     
     @classmethod
-    def find_by_identifier(cls, identifier, language=None, *, case_insensitive=True):
-        assert isinstance(identifier, Identifier)
-        
-        query = {'identifiers': {'$elemMatch': {'type': identifier.type, 'value': identifier.value}}}
-        
+    def find_by_identifier(cls, identifier, language=None, *, case_insensitive=True
+        ):
+        """Find files by identifier and optionally language.
+    
+        Args:
+            identifier: Either a string value or Identifier object to search for
+            language: Optional ISO 639-1 language code to filter by
+            case_insensitive: Whether to perform case-insensitive search (default True)
+    
+        Yields:
+            File objects matching the search criteria
+        """
+        if isinstance(identifier, Identifier):
+            identifier_value = identifier.value
+        else:
+            identifier_value = str(identifier)
+    
+        query = {
+            'identifiers.value': {
+                '$regex': '^{}$'.format(identifier_value),
+                '$options': 'i' if case_insensitive else None
+            }
+        }
+    
         if language:
-            query['languages'] = language
-        
-        cln = Collation(locale='en', strength=2) if case_insensitive else None
-        
-        for f in DB.files.find(query, collation=cln, sort=[('timestamp', DESC)]):
-            yield File(f)
+            query['languages'] = language.upper()
+    
+        return cls.find(query)
         
     @classmethod
     def find_by_identifier_language(cls, identifier, language):
