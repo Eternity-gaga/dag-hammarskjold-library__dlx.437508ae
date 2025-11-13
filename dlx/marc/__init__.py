@@ -1308,15 +1308,15 @@ class Marc(object):
 
     def to_bson(self):
         bson = SON()
-        bson['_id'] = self.id
-
-        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
-            bson[tag] = [f.value for f in self.get_fields(tag)]
 
         for tag in filter(lambda x: x[0:2] != '00', self.get_tags()):
             bson[tag] = [f.to_bson() for f in self.get_fields(tag)]
 
         return bson
+
+        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
+            bson[tag] = [f.value for f in self.get_fields(tag)]
+        bson['_id'] = self.id
 
     def to_dict(self):
         d = {}
