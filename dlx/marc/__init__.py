@@ -2255,7 +2255,14 @@ class Datafield(Field):
         return values
 
     def get_xrefs(self):
-        return list(set([sub.xref for sub in filter(lambda x: hasattr(x, 'xref'), self.subfields)]))
+        """Returns a list of all xrefs (authority record references) in the field's subfields.
+    
+        Returns
+        -------
+        list[int]
+            List of authority record IDs referenced by this field
+        """
+        return [sub.xref for sub in self.subfields if hasattr(sub, 'xref')]
 
     def get_xref(self, code):
         return next((sub.xref for sub in filter(lambda x: hasattr(x, 'xref') and x.code == code, self.subfields)), None)
