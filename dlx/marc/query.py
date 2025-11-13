@@ -553,6 +553,7 @@ class Query():
         return self.compile()
 
     def to_json(self):
+        """Convert the query to a JSON string representation"""
         return dumps(self.compile())
 
     def to_string(self):
