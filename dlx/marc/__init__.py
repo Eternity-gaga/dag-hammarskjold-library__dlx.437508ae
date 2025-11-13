@@ -2268,8 +2268,7 @@ class Datafield(Field):
             return next(self.get_subfields(code), None)
 
         for i, sub in enumerate(self.get_subfields(code)):
-            if i == place:
-                return sub
+            pass
 
     def delete_subfield(self, code: str):
         self.subfields = [x for x in self.subfields if x != code]
