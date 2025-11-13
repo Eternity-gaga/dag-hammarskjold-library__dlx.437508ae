@@ -116,4 +116,3 @@ class DB():
     def disconnect(cls):
         if DB.connected:
             DB.client.close()
-            DB.connected = False
