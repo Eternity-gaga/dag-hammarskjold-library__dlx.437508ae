@@ -595,12 +595,47 @@ class Marc(object):
             return
 
     def get_values(self, tag, *codes, **kwargs):
+        """Returns all values from the specified tag and subfield codes.
+    
+        Parameters
+        ----------
+        tag : str
+            The MARC tag to get values from
+        *codes : str
+            Subfield codes to get values from. If no codes are specified,
+            returns values from all subfields.
+        **kwargs : dict
+            Additional keyword arguments (currently unused)
+        
+        Returns
+        -------
+        list
+            A list of all values found for the specified tag and subfield codes
+        """
+        values = []
+    
         if tag[:2] == '00':
-            return [field.value for field in self.get_fields(tag)]
-           
-        values = [sub.value for sub in self.get_subfields(tag, *codes, place=kwargs.get('place'))]
-
-        return list(filter(None, values))
+            # Control field - return the field value directly
+            for field in self.get_fields(tag):
+                values.append(field.value)
+        else:
+            # Data field - collect values from subfields
+            if not codes:
+                # If no codes specified, get all subfield values
+                codes = list(set(sub.code for field in self.get_fields(tag) 
+                               for sub in field.subfields))
+            
+            for field in self.get_fields(tag):
+                for code in codes:
+                    i = 0
+                    while True:
+                        val = field.get_value(code, place=i)
+                        if not val:
+                            break
+                        values.append(val)
+                        i += 1
+                    
+        return values
 
     def get_value(self, tag: str, code: str = None, *, address: list = None, language: str = None) -> str:
         '''Returns a single value from a tag and subfield code combo. If an
