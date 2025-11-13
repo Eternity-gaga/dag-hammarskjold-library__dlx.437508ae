@@ -2364,18 +2364,37 @@ class Datafield(Field):
 
         return mij
 
-    def to_mrc(self, delim=u'\u001f', term=u'\u001e', language=None):
-        string = self.ind1 + self.ind2
-
+    def to_mrc(self, delim=u'\x1f', term=u'\x1e', language=None):
+        """Converts the datafield to MARC21 binary format.
+    
+        Parameters
+        ----------
+        delim : str, optional
+            The subfield delimiter (default is u'\x1f')
+        term : str, optional  
+            The field terminator (default is u'\x1e')
+        language : str, optional
+            If specified, returns translated values for the given language
+        
+        Returns
+        -------
+        str
+            The MARC21 binary string representation of the field
+        """
+        field_str = self.ind1 + self.ind2
+    
         for sub in self.subfields:
             if language and Config.linked_language_source_tag(self.record_type, self.tag, sub.code, language):
                 value = sub.translated(language)
-            else: 
-                value = sub.value or ''
-
-            string += ''.join([delim + sub.code + value])
-
-        return string + term
+            else:
+                value = sub.value
+            
+            if value:  # Only include subfield if it has a value
+                field_str += delim + sub.code + value
+            
+        field_str += term
+    
+        return field_str
 
     def to_mrk(self, language=None):
         field = copy.deepcopy(self) # so as not to alter the original object's data
