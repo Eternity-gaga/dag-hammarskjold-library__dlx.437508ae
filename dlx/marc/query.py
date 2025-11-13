@@ -107,10 +107,9 @@ class Query():
                 
         def parse(token, modifier=None):
             '''Returns: dlx.query.Condition'''
-            
+    
             # fully qualified syntax
             if match := re.match(r'(\d{3})(.)(.)([a-z0-9]):(.*)', token):
-                tag, ind1, ind2, code, value = match.group(1, 2, 3, 4, 5)
                 value = process_string(value)
 
                 # exists
@@ -138,8 +137,6 @@ class Query():
                     else:
                         matches = DB.handle[f'_index_{tag}'].find({'subfields.value': value})
                         #return Condition(tag, {code: value}, modifier=modifier, record_type=self.record_type)
-
-                    matched_subfield_values = []
 
                     for m in matches:
                         matched_subfield_values += list(
@@ -172,9 +169,6 @@ class Query():
 
                     if quoted:
                         q['$and'].append({'text': Regex(' '.join(quoted))})
-                    
-                    matches = DB.handle[f'_index_{tag}'].find(q)
-                    matched_subfield_values = []
 
                     for m in matches:
                         matched_subfield_values += [x['value'] for x in filter(lambda z: z['code'] == code, m['subfields'])]
@@ -189,17 +183,15 @@ class Query():
                         if all(x in stemmed_val_words for x in stemmed_terms):
                             filtered.append(val)
 
-                    matched_subfield_values = list(set(filtered))      
-
                 if sys.getsizeof(matched_subfield_values) > 1e6: # 1 MB
                     if isinstance(value, Regex):
                         # fall back to normal regex
                         return Condition(tag, {code: value}, modifier=modifier)
-                    
+            
                     raise InvalidQueryString(f'Text search "{value}" has too many hits on field "{tag}". Try narrowing the search')
                 elif len(matched_subfield_values) == 0:
                     return Raw({'_id': 0}) # query that matches no documents
-                
+        
                 if modifier == 'not':
                     q = {f'{tag}': {'$not': {'$elemMatch': {'subfields': {'$elemMatch': {'code': code, 'value': {'$in': matched_subfield_values}}}}}}}
                 else:
@@ -225,16 +217,16 @@ class Query():
                             if modifier == 'not':
                                 q = {'$and': [q, {f'{tag}.subfields.xref': {'$nin': xrefs}}]}
                             else:
-                                q = {'$or': [q, {f'{tag}.subfields.xref': {'$in': xrefs}}]}
+                                pass
 
                 return Raw(q)
-                
+        
             # tag only syntax 
             # matches a single subfield only
             if match := re.match(r'(\d{3}):(.*)', token):
                 tag, value = match.group(1, 2)
                 value = process_string(value)
-                
+        
                 if tag == '001':
                     # interpret 001 as id
                     try:
@@ -260,17 +252,10 @@ class Query():
                     if DB.handle[f'_index_{tag}'].estimated_document_count() > 100_000 and len(value.pattern) < 8:
                         # this is likely to be faster querying directly against the record collection
                         return TagOnly(tag, value, modifier=modifier, record_type=self.record_type)
-                    
-                    matches = DB.handle[f'_index_{tag}'].find({'subfields.value': value})
                     matched_subfield_values = []
-                    
+            
                     for m in matches:
-                        matched_subfield_values += list(
-                            filter(
-                                lambda y: re.search(value.pattern, y, flags=value.flags), 
-                                [x['value'] for x in m['subfields']]
-                            )
-                        )
+                        pass
                 # text
                 else:
                     quoted = re.findall(r'"(.+?)"', value)
@@ -292,8 +277,6 @@ class Query():
 
                     if quoted:
                         q['$and'].append({'text': Regex(' '.join(quoted))})
-                    
-                    matches = DB.handle[f'_index_{tag}'].find(q)
 
                     matched_subfield_values = []
 
@@ -301,7 +284,6 @@ class Query():
                         matched_subfield_values += [x['value'] for x in m['subfields']]
 
                     matched_subfield_values = list(set(filter(None, matched_subfield_values)))
-                    stemmed_terms, filtered = Tokenizer.tokenize(value), []
 
                     for val in matched_subfield_values:
                         stemmed_val_words = Tokenizer.tokenize(val)
@@ -310,7 +292,7 @@ class Query():
                             filtered.append(val)
 
                     matched_subfield_values = filtered
-                
+        
                 if sys.getsizeof(matched_subfield_values) > 1e6: # 1 MB
                     if isinstance(value, Regex):
                         # fall back to normal regex
@@ -319,13 +301,11 @@ class Query():
                     raise InvalidQueryString(f'Text search "{value}" has too many hits on field "{tag}". Try narrowing the search')
                 elif len(matched_subfield_values) == 0:
                     return Raw({'_id': 0}) # query that matches no documents
-                
+        
                 if modifier == 'not':
                     q = {f'{tag}': {'$not': {'$elemMatch': {'subfields': {'$elemMatch': {'value': {'$in': matched_subfield_values}}}}}}}
                 else:
                     q = {f'{tag}.subfields.value': {'$in': matched_subfield_values}}
-
-                auth_ctrl = Config.bib_authority_controlled if self.record_type == 'bib' else Config.auth_authority_controlled
 
                 if tag in auth_ctrl:
                     source_tag = list(auth_ctrl[tag].values())[0]
@@ -354,7 +334,7 @@ class Query():
                     raise Exception(f'modifier "{modifier}" not valid for ID search')
 
                 value = match.group(1)
-                
+        
                 try:
                     return Raw({'_id': int(value)})
                 except ValueError:
@@ -381,14 +361,14 @@ class Query():
             # xref (records that reference a given auth#)
             if match := re.match(f'xref:(.*)', token):
                 value = match.group(1)
-                
+        
                 try:
                     xref = int(value)
                 except ValueError:
                     raise InvalidQueryString(f'xref must be a number')
 
                 if self.record_type == 'bib':
-                    tags = list(Config.bib_authority_controlled.keys())
+                    pass
                 elif self.record_type == 'auth':
                     tags = list(Config.auth_authority_controlled.keys())
                 else:
@@ -398,17 +378,13 @@ class Query():
                     return Raw({'$and': [{f'{tag}.subfields.xref': {'$not': {'$eq': xref}}} for tag in tags]})
                 else:
                     return Raw({'$or': [{f'{tag}.subfields.xref': xref} for tag in tags]})
-            
+    
             # logical field
             if match := re.match(f'(\\w+):(.*)', token):
                 logical_fields = list(Config.bib_logical_fields.keys()) + list(Config.auth_logical_fields.keys())
-                field, value = match.group(1, 2)
                 #todo: make aliases config
                 field = 'symbol' if field == 's' else field
-                field = 'subject' if field == 'heading' else field
-                field = 'date' if field == 'meeting date' else field
-                field = 'symbol' if field == 'meeting record' else field
-                
+        
                 if field in logical_fields:
                     # exists
                     if value == '*':
@@ -420,8 +396,6 @@ class Query():
                     elif value[0] == '\'' and value[-1] != '\'':
                         raise InvalidQueryString(f'Invalid exact match using single quote: "{token}"')
 
-                    value = process_string(value)
-
                     # regex
                     if isinstance(value, Regex):
                         q = {'_id': value}
@@ -430,15 +404,13 @@ class Query():
                     else:
                         quoted = re.findall(r'"(.+?)"', value)
                         quoted = [Tokenizer.scrub(x) for x in quoted]
-                        negated = [x[1] for x in re.findall(r'(^|\s)(\-\w+)', value)]
                         negated = [Tokenizer.scrub(x) for x in negated]
 
                         for _ in negated:
-                            value = value.replace(_, '')
 
                             if not value.strip():
                                 raise Exception('Search term can\'t contain only negations')
-                            
+                    
                         q = {'$and': [{'words': {'$all': Tokenizer.tokenize(value)}}]}
 
                         if negated:
@@ -446,7 +418,7 @@ class Query():
 
                         if quoted:
                             q['$and'].append({'text': Regex(' '.join(quoted))})
-                    
+            
                     matches = DB.handle[f'_index_{field}'].find(q)
                     values = [x['_id'] for x in matches]
 
@@ -454,7 +426,7 @@ class Query():
                         if isinstance(value, Regex):
                             # fall back to normal regex
                             return Raw({field: value}, modifier=modifier)
-                
+        
                         raise InvalidQueryString(f'Text search "{value}" has too many hits on field "{field}". Try narrowing the search')
                     elif len(values) == 0:
                         return Raw({'_id': 0}) # query that matches no documents
