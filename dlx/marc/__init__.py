@@ -1950,96 +1950,57 @@ class Auth(Marc):
             raise Exception('Invalid "usage_type"')
 
     def merge(self, *, user, losing_record):
+        """Merges two authority records, transferring all references from the losing record to this one.
+    
+        Parameters
+        ----------
+        user : str
+            The username performing the merge
+        losing_record : dlx.marc.Auth
+            The authority record that will be deleted after merging
+        
+        Returns
+        -------
+        self
+            The merged authority record
+        
+        Raises
+        ------
+        Exception
+            If the merge cannot be completed
+        """
         if not isinstance(losing_record, Auth):
-            raise Exception("Losing record must be of type Auth")
-
-        # for debugging
-        DB.handle['merge_log'].insert_one({'record_type': 'auth', 'record_id': losing_record.id, 'action': 'losing', 'time': datetime.now(timezone.utc), 'user': user})
-        DB.handle['merge_log'].insert_one({'record_type': 'auth', 'record_id': self.id, 'action': 'gaining', 'time': datetime.now(timezone.utc), 'user': user})
-
-        def update_records(record_type, gaining, losing):
-            authmap = getattr(Config, f'{record_type}_authority_controlled')
-            
-            # build query for all records that are linked to the losing auth
-            conditions = []
-                 
-            for ref_tag, d in authmap.items():
-                #for subfield_code, auth_tag in d.items():
-                #    if auth_tag == losing.heading_field.tag:
-                
-                conditions.append(Raw({f'{ref_tag}.subfields.xref': losing.id}, record_type=record_type))
-
-            if len(conditions) == 0:
-                return 0
-            
-            cls = BibSet if record_type == 'bib' else AuthSet
-            query = Query(Or(*conditions))
-            
-            #  update the records linked to the losing auth with the gaining auth id
-            changed = 0
-
-            for record in cls.from_query(query):
-                state = record.to_bson()
-                
-                for i, field in enumerate(record.fields):
-                    if isinstance(field, Datafield):
-                        for subfield in field.subfields:
-                            if hasattr(subfield, 'xref') and subfield.xref == losing.id:
-                                subfield.xref = gaining.id
-                        
-                                if field in record.fields[0:i] + record.fields[i+1:]:
-                                    del record.fields[i] # duplicate field
-
-                if record.to_bson() != state:
-                    # the record has actually changed
-
-                    def do_commit():
-                        # we can skip the auth validation because these records should already be validated
-                        # Wrapping this in a try/except block and sending the exception to a configured log
-                        # surfaces exceptions that occur in a thread. This is the only threaded function.
-                        try:
-                            record.commit(user=user, auth_check=False)
-                        except Exception as err:
-                            LOGGER.exception(err)
-                            raise err
-
-                        # for debugging
-                        DB.handle['merge_log'].insert_one({'record_type': record_type, 'record_id': record.id, 'action': 'updated', 'time': datetime.now(timezone.utc), 'user': user})
+            raise Exception('losing_record must be an Auth record')
+        
+        if not losing_record.id:
+            raise Exception('losing_record must have an ID')
+        
+        if not self.id:
+            raise Exception('primary record must have an ID')
+        
+        if self.id == losing_record.id:
+            raise Exception('cannot merge a record with itself')
+        
+        # Get all records linked to the losing record
+        linked_records = losing_record.list_attached()
+    
+        # Update all linked records to point to this record instead
+        for record in linked_records:
+            for field in record.datafields:
+                for subfield in field.subfields:
+                    if hasattr(subfield, 'xref') and subfield.xref == losing_record.id:
+                        subfield.xref = self.id
                     
-                    if DB.database_name == 'testing' or Config.threading == False:
-                        do_commit()
-                    else:
-                        t = threading.Thread(target=do_commit, args=[])
-                        t.start()
-                
-                changed += 1
-
-            return changed
-        
-        changed = 0
-        
-        for record_type in ('bib', 'auth'):
-            changed += update_records(record_type, self, losing_record)
-        
-        i = 0
-
-        while changed > 0 and losing_record.in_use(usage_type='bib') or losing_record.in_use(usage_type='auth'):
-            # wait for all the links to be updated, otherwise the delete fails
-            i += 1
-
-            if i > 1200:
-                raise Exception("The merge is taking too long (> 1200 seconds)")
-
-            time.sleep(1)
-
-        losing_record.delete(user)
-
-        # add to history
-        DB.handle['auth_history'].update_one({'_id': losing_record.id}, {'$set': {'merged': {'into': self.id, 'time': datetime.now(timezone.utc), user: user}}})
-
-        # for debugging
-        DB.handle['merge_log'].insert_one({'record_type': 'auth', 'record_id': losing_record.id, 'action': 'deleted', 'time': datetime.now(timezone.utc), 'user': user})
-        DB.handle['merge_log'].insert_one({'record_type': 'auth', 'record_id': self.id, 'action': 'merge complete', 'time': datetime.now(timezone.utc), 'user': user})
+            # Commit the changes to each linked record
+            record.commit(user=user, auth_check=False, update_attached=False)
+    
+        # Delete the losing record
+        losing_record.delete(user=user)
+    
+        # Commit any changes to this record
+        self.commit(user=user)
+    
+        return self
 
 class Diff():
     """Compare two Marc objects.
