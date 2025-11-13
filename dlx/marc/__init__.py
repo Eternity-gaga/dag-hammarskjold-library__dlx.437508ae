@@ -916,19 +916,18 @@ class Marc(object):
                             if value in new_values: continue
 
                             bibcount, authcount = 0, 0 
-                            
+                    
                             if logical_field in Config.bib_logical_fields:
                                 found_bibs = list(DB.bibs.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                bibcount = len(found_bibs)
-                                
+                        
                                 if bibcount > 1: 
                                     continue
 
                             if logical_field in Config.bib_logical_fields:
-                            
+                    
                                 found_auths = list(DB.auths.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
                                 authcount = len(found_auths)
-                                
+                        
                                 if authcount > 1:
                                     continue
 
@@ -952,13 +951,12 @@ class Marc(object):
                 for logical_field, values in self.logical_fields().items():
                     if logical_field == '_record_type':
                         continue
-                    
+            
                     # text/browse indexes
                     updates = []
 
                     for val in values:
                         scrubbed = Tokenizer.scrub(val)
-                        words = Tokenizer.tokenize(scrubbed)
                         count = Counter(words)
                         updates.append(
                             UpdateOne(
