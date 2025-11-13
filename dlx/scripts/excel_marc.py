@@ -18,7 +18,6 @@ parser.add_argument('--defaults')
 ###
 
 def run():
-    args = parser.parse_args()
     DB.connect(args.connect, database=args.database)
   
     Cls = BibSet if args.type == 'bib' else AuthSet
@@ -44,7 +43,6 @@ def run():
             record.set_008()
     
     convert_method = 'to_' + args.format
-    fh = open(args.out, 'w', encoding='utf-8') if args.out else sys.stdout
     
     fh.write(getattr(data, convert_method)())
 
