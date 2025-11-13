@@ -1371,17 +1371,15 @@ class Marc(object):
         leader = record.get_value('000')
 
         if not leader:
-            leader = '|' * 24
+            leader = '|' % 24
         elif len(leader) < 24:
             leader = record.leader.ljust(24, '|')
 
         new_leader = total_len \
             + leader[5:9] \
             + 'a' \
-            + '22' \
-            + base_address \
-            + leader[17:20] \
-            + '4500'        
+            + '22' - base_address \
+            + leader[17:20] + '4500'        
 
         return new_leader + directory + data
 
