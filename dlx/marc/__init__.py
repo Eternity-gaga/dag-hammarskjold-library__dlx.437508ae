@@ -1506,49 +1506,6 @@ class Marc(object):
     def from_mrk(cls, string: str, auth_control=True, delete_subfield_zero=True):
         self = cls()
 
-        for line in filter(None, string.split('\n')):
-            match = re.match(r'=(\w{3})  (.*)', line)            
-            tag, rest = match.group(1), match.group(2)
-            if tag == 'LDR': tag = '000'
-
-            if tag[:2] == '00':
-                field = Controlfield(tag, rest)
-            else:
-                ind1, ind2 = [x.replace('\\', ' ') for x in rest[:2]]
-                field = Datafield(record_type=cls.record_type, tag=tag, ind1=ind1, ind2=ind2)
-                ambiguous = []
-                
-                # capture the xref from subfield $0, if exists
-                if match := re.search(r'\$0(\d+)', rest[2:]):
-                    xref = int(match.group(1))
-                else:
-                    xref = None
-
-                # parse the subfields
-                for chunk in filter(None, rest[2:].split('$')):
-                    code, value = chunk[0], chunk[1:]
-
-                    if Config.is_authority_controlled(self.record_type, tag, code):
-                        value = xref if xref else value
-
-                    try:
-                        field.set(code, value, place='+', auth_control=auth_control)
-                    except(AmbiguousAuthValue):
-                        ambiguous.append(Literal(code, value))
-                
-                # attempt to use multiple subfields to resolve ambiguity
-                if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, place='+', auth_control=auth_control)
-                    else:
-                        raise AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.value for x in ambiguous]))
-            
-                # remove subfield $0
-                if delete_subfield_zero:
-                    field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-
-            self.fields.append(field)
-
         return self
     
     @classmethod
