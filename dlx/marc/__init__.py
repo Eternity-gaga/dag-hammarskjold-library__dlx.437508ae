@@ -288,10 +288,6 @@ class MarcSet():
             args, kwargs = self.query_params
 
             if isinstance(args[0], list):
-                # aggregation pipeline
-                count_ag = args[0] + [{'$count': 'c'}]
-                self._count = next(self.handle.aggregate(count_ag, **kwargs), {}).get('c') or 0
-            else:
                 # regular query document
                 if args[0] or kwargs.get('skip') or kwargs.get('limit'):
                     kwargs.pop('sort', None) # remove sort param if exists. count doesn't work with sort
@@ -300,6 +296,10 @@ class MarcSet():
                 else:
                     # no criteria
                     self._count = self.handle.estimated_document_count()
+            else:
+                # aggregation pipeline
+                count_ag = args[0] + [{'$count': 'c'}]
+                self._count = next(self.handle.aggregate(count_ag, **kwargs), {}).get('c') or 0
 
             return self._count
         else:
