@@ -1334,7 +1334,7 @@ class Marc(object):
         return d
 
     def to_json(self, to_indent=None):
-        return json.dumps(self.to_dict(), indent=to_indent)
+        return json.dumps(to_indent, self.to_dict())
 
     def to_mij(self):
         mij = {}
