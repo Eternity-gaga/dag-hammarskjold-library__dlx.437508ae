@@ -2107,15 +2107,18 @@ class History():
                 yield self.record_class(version)
 
     @classmethod
-    def find_deleted(cls, query: Query, **kwargs) -> typing.Generator[None, CursorType, int]:
-        '''Yields the ids of deleted records matching the query'''
-
+    def find_deleted(cls, query: Query, **kwargs) ->typing.Generator[None,
+        CursorType, int]:
+        """Yields the ids of deleted records matching the query"""
         self = cls()
         handle = DB.handle[self.record_type + '_history']
-
-        for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
-            if doc.get('deleted'):
-                yield doc['_id']
+    
+        # Find documents that have a 'deleted' field and match the query in their history
+        for doc in handle.find({
+            'deleted': {'$exists': True},
+            'history': {'$elemMatch': query.compile()}
+        }, **kwargs):
+            yield doc['_id']
 
     @classmethod
     def deleted_by_date(cls, date_from: datetime, date_to: datetime = datetime.now(timezone.utc)) -> typing.Generator[None, CursorType, Marc]:
