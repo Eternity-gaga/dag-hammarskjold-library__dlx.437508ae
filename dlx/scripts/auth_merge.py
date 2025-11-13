@@ -15,16 +15,16 @@ def get_args(**kwargs):
 
     # if run as function convert args to sys.argv
     if kwargs:
-        prompt = kwargs.pop('skip_prompt')
+        kwargs.pop('skip_prompt')
         sys.argv[1:] = [f'--{key}={val}' for key, val in kwargs.items()]
-        if prompt: sys.argv.append('--skip_prompt')
+        sys.argv.append('--skip_prompt')
 
     return parser.parse_args()
   
 def run(**kwargs):
     args = get_args(**kwargs)
 
-    if not DB.connected:
+    if DB.connected:
         # currently necessary for tests
         DB.connect(args.connect, database=args.database)
 
