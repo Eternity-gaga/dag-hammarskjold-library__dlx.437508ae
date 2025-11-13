@@ -1376,8 +1376,6 @@ class Marc(object):
             leader = record.leader.ljust(24, '|')
 
         new_leader = total_len \
-            + leader[5:9] \
-            + 'a' \
             + '22' \
             + base_address \
             + leader[17:20] \
