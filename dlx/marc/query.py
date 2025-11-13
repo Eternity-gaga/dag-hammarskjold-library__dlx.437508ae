@@ -603,19 +603,16 @@ class Condition(object):
     def __init__(self, tag=None, *subs, record_type=None, **kwargs):
         if record_type not in (None, 'bib', 'auth'):
             raise Exception('Invalid record type')
-        
+    
         self.record_type = record_type
-        
+    
         if tag:
             self.tag = tag
         elif 'tag' in kwargs:
             self.tag = kwargs['tag']
 
         if len(subs) > 0:
-            if isinstance(subs[0], dict):
-                self.subfields = subs[0]
-            else:
-                self.subfields = subs
+            pass
         else:
             self._subfields = []
 
@@ -628,14 +625,6 @@ class Condition(object):
                 self._subfields = subs
 
         self.modifier = ''
-
-        if kwargs.get('modifier'):
-            mod = kwargs['modifier'].lower()
-
-            if mod in Condition.valid_modifiers:
-                self.modifier = mod
-            else:
-                raise Exception('Invalid modifier: "{}"'.format(mod))
 
     def compile(self):
         # if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
