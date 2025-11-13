@@ -1418,7 +1418,7 @@ class Marc(object):
 
         if write_id:
             record.set('001', None, str(record.id))
-        
+    
         # todo: reimplement with `xml.dom` or `lxml` to enable pretty-printing
         root = ElementTree.Element('record')
 
@@ -1437,19 +1437,15 @@ class Marc(object):
 
                 for sub in field.subfields:
                     val = sub.value
-                    
+                
                     if not val:
                         continue
-                    
+                
                     if hasattr(sub, 'xref'):
                         xref = sub.xref
 
                     subnode = ElementTree.SubElement(node, 'subfield')
                     subnode.set('code', sub.code)
-
-                    if language and Config.linked_language_source_tag(record.record_type, field.tag, sub.code, language):
-                        subnode.text = sub.translated(language)
-                        continue   
 
                     subnode.text = val
 
