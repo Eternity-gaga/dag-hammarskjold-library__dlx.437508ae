@@ -438,11 +438,6 @@ class Marc(object):
         return m if m > d else d
 
     @classmethod
-    @Decorators.check_connected
-    def handle(cls):
-        return DB.bibs if cls.__name__ == 'Bib' else DB.auths
-
-    @classmethod
     def match_id(cls, idx):
         """
         Deprecated
@@ -495,19 +490,6 @@ class Marc(object):
                 pymongo_kwargs[arg] = kwargs[arg]
 
         cursor = cls.handle().find(**pymongo_kwargs)
-
-        for doc in cursor:
-            yield cls(doc)
-
-    @classmethod
-    def find(cls, *args, **kwargs):
-        """
-        Deprecated
-        """
-
-        warn('dlx.marc.Marc.find() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
-
-        cursor = cls.handle().find(*args, **kwargs)
 
         for doc in cursor:
             yield cls(doc)
@@ -647,19 +629,6 @@ class Marc(object):
 
     def get_xref(self, tag, code, address=None):
         return self.get_subfield(tag, code, address=address).xref 
-
-    def get_subfield(self, tag, code, address=None):
-        if address:
-            return self.get_field(tag, place=address[0]).get_subfield(code, place=address[1])
-
-            i, j = 0, 0
-
-            for i, field in enumerate(self.get_fields(tag)):
-                for j, sub in enumerate(filter(lambda x: x.code == code, field.subfields)):
-                    if [i, j] == address:
-                        return sub
-        else:
-            return next(filter(lambda x: x.code == code, self.get_field(tag).subfields), None)
 
     def get_subfields(self, tag, *codes, **kwargs):
         place = kwargs.get('place')
@@ -1223,32 +1192,6 @@ class Marc(object):
         self._logical_fields['_record_type'].append(self.record_type)
 
         return self._logical_fields
-
-    #### utlities
-
-    def zmerge(self, to_merge):
-            # sets any value from to_merge if the field doesn't exist in self
-            # does not overwrite any values
-        
-            for field in to_merge.fields:
-            
-                if isinstance(field, Controlfield):
-                    val = self.get_value(field.tag)
-                    if val:
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']:
-                                val[pos] = field.value[pos]       
-                            self.set(field.tag, None, val)
-                    else:
-                    
-                        self.set(field.tag, None, field.value)
-                else:
-                    for sub in field.subfields:
-                        if not self.get_value(field.tag, sub.code):
-                            self.set(field.tag, sub.code, sub.value)
-        
-            return self
-            
     def xmerge(self, to_merge, overwrite=False):
         """Imports the fields from to_merge
 
@@ -1295,9 +1238,6 @@ class Marc(object):
                             self.set(field.tag, sub.code, getattr(sub, 'xref', None) or sub.value, address=[i, j])
 
         return self
-
-    def diff(self, other):
-        return Diff(self, other)
 
     def is_diff(self, other):
         """Returns True if the other record is different"""
@@ -1393,26 +1333,6 @@ class Marc(object):
         
         return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
 
-    def to_str(self, *tags, language=None):
-        # non-standard format intended to be human readable
-        string = ''
-
-        for field in self.get_fields(*tags):
-            string += field.tag + '\n'
-
-            if isinstance(field, Controlfield):
-                string += '   ' + field.value + '\n'
-            else:
-                for sub in field.subfields:
-                    if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
-                        val = sub.translated(language)
-                    else:
-                        val = sub.value
-
-                    string += '   ' + sub.code + ': ' + val + '\n'
-
-        return string
-
     def to_xml_raw(self, *tags, language=None, xref_prefix='', write_id=True):
         record = copy.deepcopy(self) # so as not to alter the orginal object's underlying data
 
@@ -1460,9 +1380,6 @@ class Marc(object):
 
         return root
 
-    def to_xml(self, *tags, language=None, xref_prefix='', write_id=True):
-        return ElementTree.tostring(self.to_xml_raw(write_id= write_id, language=language, xref_prefix=xref_prefix), encoding='utf-8').decode('utf-8')
-
     def to_jmarcnx(self):
         xrec = type(self)()
 
@@ -1501,55 +1418,6 @@ class Marc(object):
             start = directory[7:12]
             
             directory = directory[12:]
-
-    @classmethod
-    def from_mrk(cls, string: str, auth_control=True, delete_subfield_zero=True):
-        self = cls()
-
-        for line in filter(None, string.split('\n')):
-            match = re.match(r'=(\w{3})  (.*)', line)            
-            tag, rest = match.group(1), match.group(2)
-            if tag == 'LDR': tag = '000'
-
-            if tag[:2] == '00':
-                field = Controlfield(tag, rest)
-            else:
-                ind1, ind2 = [x.replace('\\', ' ') for x in rest[:2]]
-                field = Datafield(record_type=cls.record_type, tag=tag, ind1=ind1, ind2=ind2)
-                ambiguous = []
-                
-                # capture the xref from subfield $0, if exists
-                if match := re.search(r'\$0(\d+)', rest[2:]):
-                    xref = int(match.group(1))
-                else:
-                    xref = None
-
-                # parse the subfields
-                for chunk in filter(None, rest[2:].split('$')):
-                    code, value = chunk[0], chunk[1:]
-
-                    if Config.is_authority_controlled(self.record_type, tag, code):
-                        value = xref if xref else value
-
-                    try:
-                        field.set(code, value, place='+', auth_control=auth_control)
-                    except(AmbiguousAuthValue):
-                        ambiguous.append(Literal(code, value))
-                
-                # attempt to use multiple subfields to resolve ambiguity
-                if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, place='+', auth_control=auth_control)
-                    else:
-                        raise AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.value for x in ambiguous]))
-            
-                # remove subfield $0
-                if delete_subfield_zero:
-                    field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-
-            self.fields.append(field)
-
-        return self
     
     @classmethod
     def from_table(cls, list_of_lists: list[list], auth_control=False, delete_subfield_zero=True):
@@ -1563,68 +1431,9 @@ class Marc(object):
         rows = [row for row in csv.reader(string.split('\n'))]
 
         return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
-
-    @classmethod
-    def from_xml_raw(cls, root: ElementTree.Element, *, auth_control=True, delete_subfield_zero=True):
-        if DB.database_name == 'testing' or Config.threading == False:
-            Auth({'_id': 1}).set('150', 'a', 'Header').commit()
-
-        assert isinstance(root, ElementTree.Element)
-        self = cls()
-            
-        for node in filter(lambda x: re.search('controlfield$', x.tag), root):
-            self.set(node.attrib['tag'], None, node.text)
-
-        for field_node in filter(lambda x: re.search('datafield$', x.tag), root):
-            tag = field_node.attrib['tag']
-            field = Datafield(record_type=cls.record_type, tag=tag, ind1=field_node.attrib['ind1'], ind2=field_node.attrib['ind2'])
-            tag_nodes = filter(lambda x: re.search('subfield$', x.tag), field_node)
-
-            # capture the xref if any
-            xref = None
-
-            for subfield_node in copy.deepcopy(tag_nodes): # use a copy to prevent the iterating orginal
-                if subfield_node.attrib['code'] == '0':
-                    xref = int(''.join([x for x in subfield_node.text if ord(x) >= 48 and ord(x) <= 57]))
-
-            # iterate though nodes and set the marc values
-            ambiguous = []
-
-            for subfield_node in tag_nodes:
-                code = subfield_node.attrib['code']
-
-                if auth_control and Config.is_authority_controlled(self.record_type, field.tag, subfield_node.attrib['code']):
-                    value = xref if xref else subfield_node.text
-                else:
-                    value = str(subfield_node.text)
-
-                # .set handles auth control. 
-                try:
-                    field.set(code, value, auth_control=auth_control, place='+')
-                except(AmbiguousAuthValue):
-                    ambiguous.append(Literal(code, value))
-
-                # attempt to use multiple subfields to resolve ambiguity
-                if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, auth_control=auth_control, place='+')
-                    else:
-                        raise AmbiguousAuthValue(self.record_type, tag, '*', str([x.to_str() for x in ambiguous]))
-            
-            if delete_subfield_zero:
-                field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-                
-            self.fields.append(field)
-            
-        return self
-        
     @classmethod
     def from_xml(cls, string, auth_control=True):
         return cls.from_xml_raw(ElementTree.fromstring(string), auth_control=auth_control)
-
-    @classmethod
-    def from_json(cls, string, auth_control=False):
-        return cls(doc=json.loads(string), auth_control=auth_control)
 
 class Bib(Marc):
     record_type = 'bib'
