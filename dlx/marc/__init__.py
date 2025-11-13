@@ -2402,19 +2402,40 @@ class Datafield(Field):
 
 ### Subfield classes
 
-class Subfield():
-    def __init__(self):
-        raise Exception('Cannot instantiate fom base class')
+class Subfield:
+    def __init__(self, code, value):
+        """Initialize a subfield with a code and value
+        
+        Parameters
+        ----------
+        code : str
+            The subfield code (single character)
+        value : str or int
+            The subfield value or xref if linked
+        """
+        self.code = code
+        self.value = value
 
     def to_bson(self):
-        raise Exception('This is a stub')
+        """Convert the subfield to BSON format for database storage
+        
+        Returns
+        -------
+        bson.SON
+            The subfield in BSON format
+        """
+        raise NotImplementedError("Subclasses must implement to_bson()")
 
     @classmethod
     def is_linked(cls):
-        if cls.__name__ == 'Linked':
-            return True
-        else:
-            return False
+        """Check if this is a linked subfield type
+        
+        Returns
+        -------
+        bool
+            True if this is a linked subfield type, False otherwise
+        """
+        return cls == Linked
 
 class Literal(Subfield):
     def __init__(self, code, value):
