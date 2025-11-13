@@ -700,51 +700,6 @@ class Text():
     def __init__(self, string='', *, record_type=None, modifier=None):
         self.string = string
         self.record_type = record_type
-    
-    def compile(self):
-        # new text search
-
-        # capture double quoted strings
-        quoted = re.findall(r'(".+?")', self.string)
-        # capture words starting with hyphen (denotes "not" search)
-        negated = [x[1] for x in re.findall(r'(^|\s)(\-\w+)', self.string)]
-        copied_string = self.string
-
-        for _ in negated:
-            copied_string = copied_string.replace(_, '')
-
-        exclude = ('the', 'of', 'to', 'at', 'and', 'in', 'on', 'by', 'at', 'it', 'its')
-        words = Tokenizer.tokenize(copied_string)
-        words = list(filter(lambda x: x not in exclude, words))
-        #words = list(filter(lambda x: len(x) > 1, words)) # ignore one-letter words
-
-        data = {}
-        
-        if negated:
-            negated = Tokenizer.tokenize(' '.join(negated))
-
-            if words:
-                data.update({'$and': [{'words': {'$all': words}}, {'words': {'$nin': negated}}]})
-            else:
-                raise Exception('Search term can\'t contain only negations')
-        elif words:
-            data.update({'words': {'$all': words}})
-
-        if len(quoted) > 1:
-            data['$and'] = [{'text': Regex(rf'\s{Tokenizer.scrub(x)}\s')} for x in quoted]
-        elif len(quoted) == 1:
-            data['text'] = Regex(rf'\s{Tokenizer.scrub(quoted[0])}\s')
-
-        # use the text index for these cases
-        text_searches = []
-        #if negated: text_searches += negated
-        #if quoted: text_searches += quoted
-        #if hyphenated: text_searches += [f'"{x}"' for x in hyphenated]
-        
-        if text_searches:
-            data['$text'] = {'$search': ' '.join(text_searches)}
-        
-        return data
 
     def atlas_compile(self):
         return {
