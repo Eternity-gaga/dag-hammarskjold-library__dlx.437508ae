@@ -1748,27 +1748,28 @@ class Auth(Marc):
 
     @classmethod
     def xlookup_multi(cls, tag, subfields, *, record_type):
-        '''Lookup by multiple subfields'''
-        
-        # pairs of code and value {'a': 'val1', 'b': 'val2'}
-        assert [isinstance(x, Subfield) for x in subfields]
-        auth_tag = Config.authority_source_tag(record_type, tag, subfields[0].code) # assume same source tag
-
+        """Lookup by multiple subfields"""
+        auth_tag = Config.authority_source_tag(record_type, tag, None)
+    
         if auth_tag is None:
-            return
-
-        values = ''.join([x.value for x in subfields])
-        cached = Auth._xcache.get('__multi__', {}).get(values, {}).get(auth_tag, {})
-        
-        if cached:
-            return cached
-
-        query = Query(Condition(auth_tag, dict(zip([x.code for x in subfields], [x.value for x in subfields])), record_type='auth'))
-        auths = AuthSet.from_query(query.compile(), projection={'_id': 1})
-        xrefs = [r.id for r in list(auths)]
-        Auth._xcache.setdefault('__multi__', {}).setdefault(values, {})[auth_tag] = xrefs
-
-        return xrefs
+            return []
+    
+        # Build query conditions for each subfield
+        conditions = []
+        for subfield in subfields:
+            conditions.append({f"{auth_tag}.subfields": {
+                "$elemMatch": {
+                    "code": subfield.code,
+                    "value": subfield.value
+                }
+            }})
+    
+        # Combine conditions with $and to require all subfields to match
+        query = {"$and": conditions}
+    
+        # Execute query and return matching auth IDs
+        auths = AuthSet.from_query(query, projection={"_id": 1})
+        return [r.id for r in list(auths)]
 
     @classmethod
     def resolve_ambiguous(cls, *, tag: str, subfields: list['Subfield'], record_type: str) -> int:
