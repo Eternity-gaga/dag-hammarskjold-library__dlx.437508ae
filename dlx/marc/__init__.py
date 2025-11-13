@@ -2165,7 +2165,15 @@ class Controlfield(Field):
         self.value = value
 
     def set(self, value):
+        """Sets the control field's value.
+    
+        Parameters
+        ----------
+        value : str
+            The new value for the control field
+        """
         self.value = value
+        return self
 
     def to_mij(self):
         return {self.tag: self.value}
