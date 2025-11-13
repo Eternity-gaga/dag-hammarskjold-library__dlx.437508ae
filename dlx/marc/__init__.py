@@ -1386,12 +1386,50 @@ class Marc(object):
         return new_leader + directory + data
 
     def to_mrk(self, *tags, language=None, write_id=True):
-        record = copy.deepcopy(self) # so as not to alter the original object's data
-
+        """Converts the record to MARC21 format (MRK)
+    
+        Parameters
+        ----------
+        tags : list(str)
+            Optional list of tags to include. If empty, includes all fields
+        language : str, optional
+            Language code for translated values if available
+        write_id : bool, optional
+            Whether to write the record ID to 001 field (default True)
+        
+        Returns
+        -------
+        str
+            The record in MRK format
+        """
+        record = copy.deepcopy(self)
+    
         if write_id:
             record.set('001', None, str(record.id))
-        
-        return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
+    
+        lines = []
+    
+        for field in record.get_fields(*tags):
+            if isinstance(field, Controlfield):
+                lines.append(f'={field.tag}  {field.value}')
+            else:
+                inds = field.ind1 + field.ind2
+                inds = inds.replace(' ', '\\')
+                inds = inds.replace('_', '\\')
+            
+                line = f'={field.tag}  {inds}'
+            
+                for sub in field.subfields:
+                    if language and Config.linked_language_source_tag(record.record_type, field.tag, sub.code, language):
+                        value = sub.translated(language)
+                    else:
+                        value = sub.value
+                
+                    line += f'${sub.code}{value}'
+            
+                lines.append(line)
+    
+        return '\n'.join(lines)
 
     def to_str(self, *tags, language=None):
         # non-standard format intended to be human readable
