@@ -800,7 +800,7 @@ class Marc(object):
         self.updated = data['updated'] = datetime.now(timezone.utc)
         self.user = data['user'] = user
         previous_state = (DB.bibs if self.record_type == 'bib' else DB.auths).find_one({'_id': self.id})
-        
+    
         if previous_state:
             # disregard any provided created data and use existing
             if previous_state.get('created'):
@@ -841,7 +841,7 @@ class Marc(object):
         for field in self.datafields:
             for subfield in [x for x in field.subfields if hasattr(x, 'xref')]:
                 Auth._cache.get(subfield.xref, {})[subfield.code] = None
-            
+        
         # maintenance functions
         # update field text indexes
         def index_field_text(*, threaded=True):
@@ -895,86 +895,10 @@ class Marc(object):
         else:
             thread1 = threading.Thread(target=index_field_text, args=[])
             thread1.start()
-        
+    
         # add logical fields
         def index_logical_fields():
-            try:
-                if previous_state:
-                    # check old values to delete from browse collection
-                    for logical_field in (Config.bib_logical_fields.keys() if self.record_type == 'bib' else Config.auth_logical_fields.keys()):
-                        if logical_field == '_record_type': continue
-
-                        if logical_field in previous_state:
-                            old_values = previous_state[logical_field]
-                        else: continue
-
-                        new_values = self.logical_fields().get(logical_field)
-                        if new_values is None: continue
-                        updates = []
-
-                        for value in old_values:
-                            if value in new_values: continue
-
-                            bibcount, authcount = 0, 0 
-                            
-                            if logical_field in Config.bib_logical_fields:
-                                found_bibs = list(DB.bibs.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                bibcount = len(found_bibs)
-                                
-                                if bibcount > 1: 
-                                    continue
-
-                            if logical_field in Config.bib_logical_fields:
-                            
-                                found_auths = list(DB.auths.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                authcount = len(found_auths)
-                                
-                                if authcount > 1:
-                                    continue
-
-                            if bibcount + authcount == 0:
-                                # no records exist with this value
-                                updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'auth':
-                                if authcount == 1:
-                                    if self.id == found_auths[0]['_id']:
-                                        if bibcount == 0:
-                                            updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'bib':
-                                if bibcount == 1:
-                                    if self.id == found_bibs[0]['_id']:
-                                        updates.append(DeleteOne({'_id': value}))
-
-                        if updates:
-                            DB.handle[f'_index_{logical_field}'].bulk_write(updates)
-
-                # insert all the new data's logical fields into the index
-                for logical_field, values in self.logical_fields().items():
-                    if logical_field == '_record_type':
-                        continue
-                    
-                    # text/browse indexes
-                    updates = []
-
-                    for val in values:
-                        scrubbed = Tokenizer.scrub(val)
-                        words = Tokenizer.tokenize(scrubbed)
-                        count = Counter(words)
-                        updates.append(
-                            UpdateOne(
-                                {'_id': val},
-                                {   
-                                    '$set': {'text': f' {scrubbed} ', 'words': list(count.keys())},
-                                    '$addToSet': {'_record_type': self.logical_fields()['_record_type'][0]} # there is  only one record type in the array
-                                },
-                                upsert=True
-                            )
-                        )
-
-                    DB.handle[f'_index_{logical_field}'].bulk_write(updates)
-            except Exception as err:
-                LOGGER.exception(err)
-                raise err
+            pass
 
         # assign logical fields here
         for field, vals in self.logical_fields().items(): 
@@ -1034,10 +958,10 @@ class Marc(object):
 
         # commit
         result = type(self).handle().replace_one({'_id' : int(self.id)}, data, upsert=True)
-        
+    
         if not result.acknowledged:
             raise Exception('Commit failed')
-        
+    
         # manage caches
         if isinstance(self, Auth):
             # clear these caches
@@ -1089,7 +1013,7 @@ class Marc(object):
                             for subfield in self.heading_field.subfields:  
                                 if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
                                     codes_added.append(subfield.code)
-                                    
+                                
                             if codes_added:
                                 for linked_field in record.datafields:
                                     if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
@@ -1130,7 +1054,7 @@ class Marc(object):
                         else:
                             thread4 = threading.Thread(target=update_attached_records, args=[self])
                             thread4.start()
-        
+    
         return self
 
     def delete(self, user='admin'):
