@@ -1346,9 +1346,6 @@ class Marc(object):
     def to_mrc(self, *tags, language=None, write_id=True):
         record = copy.deepcopy(self)
 
-        if write_id:
-            record.set('001', None, str(record.id))
-
         directory = ''
         data = ''
         next_start = 0
@@ -1369,11 +1366,6 @@ class Marc(object):
         total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
 
         leader = record.get_value('000')
-
-        if not leader:
-            leader = '|' * 24
-        elif len(leader) < 24:
-            leader = record.leader.ljust(24, '|')
 
         new_leader = total_len \
             + leader[5:9] \
