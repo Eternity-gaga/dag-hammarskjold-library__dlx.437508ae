@@ -83,8 +83,6 @@ class DB():
             if re.match('mongodb\+srv://.*mongodb.net/', connection_string):
                 # appears to be an Atlas instance
                 DB.is_atlas = True
-            else:
-                DB.is_atlas = False
 
             client = MongoClient(connection_string, **kwargs)
 
@@ -116,4 +114,3 @@ class DB():
     def disconnect(cls):
         if DB.connected:
             DB.client.close()
-            DB.connected = False
