@@ -1058,7 +1058,8 @@ class Tokenizer:
 
     @classmethod
     def stem(cls, string):
-        return Tokenizer.STEMMER.stem(string)
+        """Stem a word using the Porter stemming algorithm"""
+        return cls.STEMMER.stem(string)
 
     @classmethod
     def scrub(cls, string):
