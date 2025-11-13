@@ -454,7 +454,22 @@ class Marc(object):
 
     @classmethod
     def from_id(cls, idx, *args, **kwargs):
-        return cls.from_query({'_id' : idx}, *args, **kwargs)
+        """Retrieves a single MARC record by ID.
+    
+        Parameters
+        ----------
+        idx : int
+            The ID of the record to retrieve
+        *args, **kwargs :
+            Additional arguments to pass to the query
+    
+        Returns
+        -------
+        Marc or None
+            The Marc object if found, else None
+        """
+        found = cls.handle().find_one({'_id': idx}, *args, **kwargs)
+        return cls(found) if found else None
 
     @classmethod
     def match_ids(cls, *ids, **kwargs):
