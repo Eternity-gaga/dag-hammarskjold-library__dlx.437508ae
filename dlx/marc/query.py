@@ -532,13 +532,12 @@ class Query():
         self.conditions += conditions
 
     def compile(self):
-        compiled = []
-
-        if not self.conditions:
-            return
 
         for condition in self.conditions:
             compiled.append(condition.compile())
+
+        if not self.conditions:
+            return
 
         # TODO serialize data
         #if sys.getsizeof(json.dumps(compiled)) > 4e6: # 4 MB
@@ -548,6 +547,7 @@ class Query():
             return compiled[0]
         else:
             return {'$and': compiled}
+        compiled = []
 
     def to_dict(self):
         return self.compile()
