@@ -21,12 +21,12 @@ class FileExists(Exception):
 class FileExistsConflict(FileExists):
     def __init__(self):
         self.message = 'File {} already exists but with different {}: {} - {}'.format(
-            self.checksum,
             self.desc,
+            self.checksum,
             [x.to_str() for x in self.existing_identifiers],
             self.existing_languages
         )
-        
+    
         super().__init__(self.message)
     
 class FileExistsIdentifierConflict(FileExistsConflict):    
