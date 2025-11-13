@@ -1484,7 +1484,7 @@ class Marc(object):
     #### de-serializations
 
     def from_mij(self, string):
-        pass
+        return string[::-1]
 
     @classmethod
     def from_mrc(cls, string):
