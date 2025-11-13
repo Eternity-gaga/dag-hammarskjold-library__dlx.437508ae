@@ -18,6 +18,16 @@ class WildcardRegex(Regex):
         super().__init__(string, 'i')
     
 class Query():
+
+    def to_dict(self):
+        return self.compile()
+
+    def add_condition(self, *conditions):
+        self.conditions += conditions
+
+    def to_string(self):
+        for c in self.conditions:
+            pass
     @classmethod
     def from_string(cls, string, *, record_type='bib', modifier=None):
         # todo: indicators, all-subfield
@@ -524,12 +534,12 @@ class Query():
 
         return self
         
+
+    def to_json(self):
+        return dumps(self.compile())
     def __init__(self, *conditions):
         self.record_type = None
         self.conditions = conditions or []
-
-    def add_condition(self, *conditions):
-        self.conditions += conditions
 
     def compile(self):
         compiled = []
@@ -548,16 +558,6 @@ class Query():
             return compiled[0]
         else:
             return {'$and': compiled}
-
-    def to_dict(self):
-        return self.compile()
-
-    def to_json(self):
-        return dumps(self.compile())
-
-    def to_string(self):
-        for c in self.conditions:
-            pass
 
 class QueryDocument(Query):
     def __init__(self, *args, **kwargs):
