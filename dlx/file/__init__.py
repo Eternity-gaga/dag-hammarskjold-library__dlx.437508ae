@@ -237,17 +237,36 @@ class File(object):
 
     @staticmethod
     def _check_file_exists(checksum, identifiers, languages):
-        existing_record = File.find_one({'_id': checksum})
+        """Check if a file with the given checksum exists and verify its identifiers and languages.
+    
+        Args:
+            checksum: The MD5 checksum of the file
+            identifiers: List of Identifier objects to check against
+            languages: List of language codes to check against
+    
+        Raises:
+            FileExists: If file exists with identical metadata
+            FileExistsIdentifierConflict: If file exists with different identifiers
+            FileExistsLanguageConflict: If file exists with different languages
+        """
+        existing = DB.files.find_one({'_id': checksum})
+    
+        if not existing:
+            return
         
-        if existing_record:
-            for idx in identifiers:
-                if not list(filter(lambda x: x == idx, existing_record.identifiers)):
-                    raise FileExistsIdentifierConflict(checksum, existing_record.identifiers, existing_record.languages)
-            
-            if sorted(languages) != sorted(existing_record.languages):
-                raise FileExistsLanguageConflict(checksum, existing_record.identifiers, existing_record.languages)
-                    
-            raise FileExists()
+        existing_identifiers = [Identifier(i['type'], i['value']) for i in existing['identifiers']]
+        existing_languages = existing['languages']
+    
+        # Check identifier match
+        if set(identifiers) != set(existing_identifiers):
+            raise FileExistsIdentifierConflict(checksum, existing_identifiers, existing_languages)
+    
+        # Check language match
+        if set(l.upper() for l in languages) != set(l.upper() for l in existing_languages):
+            raise FileExistsLanguageConflict(checksum, existing_identifiers, existing_languages)
+    
+        # If we get here, the file exists with identical metadata
+        raise FileExists()
             
     @staticmethod
     def encode_fn(identifiers, languages, extension):
