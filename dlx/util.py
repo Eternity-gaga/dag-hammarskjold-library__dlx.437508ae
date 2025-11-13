@@ -1043,7 +1043,7 @@ class Tokenizer:
             # all chars are ascii
             return string
 
-        if all(char not in string for char in AsciiMap.data.keys()):
+        if all(char not in AsciiMap.data.keys() for char in string):
             # none of the chars in the map are in the string
             return string
 
