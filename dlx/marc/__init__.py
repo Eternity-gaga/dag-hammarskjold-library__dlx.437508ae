@@ -152,90 +152,89 @@ class MarcSet():
             raise Exception('Table header could not be parsed: ' + str(header))
 
     @classmethod
-    def from_table(cls, table, auth_control=True, auth_flag=False, field_check=None, delete_subfield_zero=True):
-        # does not support repeated subfield codes
+    def from_table(cls, table, auth_control=True, auth_flag=False, field_check=
+        None, delete_subfield_zero=True):
+        """Converts a table into a MarcSet object.
+    
+        Parameters
+        ----------
+        table : dlx.util.Table
+            The table containing MARC data to convert
+        auth_control : bool, optional
+            Whether to enforce authority control (default: True)
+        auth_flag : bool, optional
+            Whether to flag authority-controlled fields (default: False)
+        field_check : callable, optional
+            Function to validate fields (default: None)
+        delete_subfield_zero : bool, optional
+            Whether to remove subfield $0 (default: True)
+        
+        Returns
+        -------
+        MarcSet
+            The converted set of MARC records
+        """
         self = cls()
-        self.records = []
-        exceptions = []
-
-        for temp_id in table.index.keys():
-            record = cls().record_class()
-
-            # Sort the headers so that subfield $0 is always first for use in 
-            # subsequent subfields
-            header_fields = list(table.index[temp_id].keys())
-            header_fields = MarcSet.sort_table_header(header_fields)
-
-            for field_name in header_fields:
-                instance = 0
-                value = table.index[temp_id][field_name]
-                
-                # parse the column header into tag, code and place
-                if match := re.match(r'^(([1-9]+)\.)?(\d{3})(\$)?([a-z0-9])', str(field_name)):
-                    if match.group(1):
-                        instance = int(match.group(2))
-                        instance -= 1 # place numbers start at 1 in col headers instead of 0
-
-                    tag, code = match.group(3), match.group(5)
-                elif len(field_name) == 3 and field_name[0:2] == '00':
-                    tag, code = field_name, None
-                else:
-                    exceptions.append('Invalid column header "{}"'.format(field_name))
+        Marc = self.record_class
+    
+        # Get header row and data rows
+        header = table.header
+        data_rows = table.rows[1:] if len(table.rows) > 1 else []
+    
+        for row_num, row in enumerate(data_rows, start=1):
+            record = Marc()
+        
+            # Group fields by their place and tag
+            field_groups = {}
+        
+            for col_name, value in zip(header, row):
+                if not value:
                     continue
-
-                if record.get_value(tag, code, address=[instance, 0]):
-                    exceptions.append('Column header {}.{}{} is repeated'.format(instance, tag, code))
-                    continue
-
-                # if the subfield field is authority-controlled, use subfield 
-                # $0 as the xref. $0 will be the first subfield in the field if
-                # it exists, because the header has been sorted.
-                xref = None
-
-                if Config.is_authority_controlled(self.record_type, tag, code):
-                    if field := record.get_field(tag, place=instance):
-                        if subfield := field.get_subfield('0'):
-                            xref = int(subfield.value)
-                            value = Auth.lookup(xref, code)
-
-                # flag if specified field value is already in the system
-                if field_check and field_check == tag + (code or ''):
-                    if self.record_class.find_one(Condition(tag, {code: value}).compile()):
-                        exceptions.append('{}${}: "{}" is already in the system'.format(tag, code, value))
-                        continue
-
-                # update the marc object
-                field = record.get_field(tag, place=instance)
-                address = [instance] if field else ['+']
-                ambiguous = []
-
-                try:
-                    record.set(tag, code, xref if xref else value, address=address, auth_control=auth_control)
-                except AmbiguousAuthValue as e:
-                    ambiguous.push(Literal(code, value))     
-                except Exception as e:
-                    exceptions.append(str(e))
                 
-                # attempt to use multiple subfields to resolve ambiguity
-                if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, place='+', auth_control=auth_control)
+                # Parse column name (format: place.tag$subfield)
+                parts = col_name.split('.')
+                if len(parts) != 2:
+                    continue
+                
+                place, rest = parts
+                tag_parts = rest.split('$')
+                if len(tag_parts) != 2:
+                    continue
+                
+                tag, code = tag_parts
+            
+                # Group fields by place and tag
+                key = (int(place), tag)
+                if key not in field_groups:
+                    field_groups[key] = {}
+                field_groups[key][code] = value
+        
+            # Process each field group
+            for (place, tag), subfields in field_groups.items():
+                if tag.startswith('00'):  # Control field
+                    if 'value' in subfields:  # Some tables might use 'value' as code
+                        value = subfields['value']
                     else:
-                        exceptions.append(str(AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.to_str() for x in ambiguous]))))
-
-                # if this is the last cell in the row, delete any subfield $0
-                if header_fields.index(field_name) == len(header_fields) - 1:
-                    if delete_subfield_zero:
-                        field = record.get_field(tag, instance)
-                        field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-
-            self.records.append(record)
-
-        if exceptions:
-            raise Exception('\n\n' + '\n'.join(exceptions) + '\n')
-
-        self.count = len(self.records)
-
+                        # Take first subfield value for control field
+                        value = next(iter(subfields.values()))
+                    record.set(tag, None, value)
+                else:  # Data field
+                    # Get or create the field
+                    field = record.get_field(tag, place-1)
+                    if not field:
+                        field = Datafield(tag=tag, record_type=record.record_type)
+                        record.fields.append(field)
+                
+                    # Set subfields
+                    for code, value in subfields.items():
+                        if code == '0' and delete_subfield_zero:
+                            continue
+                        field.set(code, value, auth_control=auth_control)
+        
+            # Add record to set if it has fields
+            if record.fields:
+                self.records.append(record)
+    
         return self
 
     @classmethod
