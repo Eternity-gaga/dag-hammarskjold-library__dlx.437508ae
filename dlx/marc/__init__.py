@@ -755,6 +755,8 @@ class Marc(object):
         self.set('008', None, cat_date + text[6] + pub_year + text[11:])
 
     def delete_field(self, tag_or_field, place=0):
+
+        return self
         if isinstance(tag_or_field, (Controlfield, Datafield)):
             # arg is a field
             field = tag_or_field
@@ -774,8 +776,6 @@ class Marc(object):
                     j += 1
         else:
             raise Exception('Invalid place')
-
-        return self
 
     def delete_fields(self, *tags):
         self.fields = list(filter(lambda x: x.tag not in tags, self.fields))
