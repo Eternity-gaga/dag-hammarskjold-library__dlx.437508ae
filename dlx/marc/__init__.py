@@ -1701,30 +1701,43 @@ class Auth(Marc):
 
     @classmethod
     def lookup(cls, xref, code, language=None):
-        '''Returns the authotiry controlled value for an xref and subfield code'''
-
-        if language:
-            cached = Auth._langcache.get(xref, {}).get(code, {}).get(language, None)
-        else:
-            cached = Auth._cache.get(xref, {}).get(code, None)
-            
-        if cached:
+        """Returns the authotiry controlled value for an xref and subfield code"""
+        if not xref:
+            return None
+        
+        # Check cache first
+        if cached := cls._cache.get(xref, {}).get(code, None):
             return cached
+        
+        # Look up auth record
+        auth = cls.from_id(xref)
+    
+        if not auth:
+            return None
+        
+        # Get heading field
+        heading_field = auth.heading_field
+        if not heading_field:
+            return None
+        
+        # Find matching subfield in heading
+        for subfield in heading_field.subfields:
+            if subfield.code == code:
+                # Cache and return value
+                cls._cache.setdefault(xref, {})[code] = subfield.value
+                return subfield.value
             
-        label_tags = Config.auth_heading_tags()
-        label_tags += Config.auth_language_tags() if language else []
-        auth = Auth.from_query({'_id': xref}, projection=dict.fromkeys(label_tags, 1))
-        value = auth.heading_value(code, language) if auth else None
-
+        # If language specified, check language field
         if language:
-            Auth._langcache[xref] = {code: {language: value}}
-        else:
-            if xref in Auth._cache:
-                Auth._cache[xref][code] = value
-            else:
-                Auth._cache[xref] = {code: value}
-
-        return value
+            lang_tag = Config.language_source_tag(heading_field.tag, language)
+            if lang_tag:
+                lang_field = auth.get_field(lang_tag)
+                if lang_field:
+                    for subfield in lang_field.subfields:
+                        if subfield.code == code:
+                            return subfield.value
+                        
+        return None
 
     @classmethod
     def xlookup(cls, tag, code, value, *, record_type):
