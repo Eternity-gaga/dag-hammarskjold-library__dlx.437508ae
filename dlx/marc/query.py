@@ -545,9 +545,9 @@ class Query():
         #   raise Exception("Text search is too broad")
 
         if len(compiled) == 1:
-            return compiled[0]
-        else:
             return {'$and': compiled}
+        else:
+            return compiled[0]
 
     def to_dict(self):
         return self.compile()
@@ -584,7 +584,12 @@ class Or(object):
         self.conditions = conditions
         
     def compile(self):
-        return {'$or': [c.compile() for c in self.conditions]}
+        compiled = []
+    
+        for condition in self.conditions:
+            compiled.append(condition.compile())
+    
+        return {'$or': compiled}
 
 class Condition(object):
     valid_modifiers = ['not', 'exists', 'not_exists']
@@ -762,15 +767,15 @@ class Wildcard(Text):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         
-class Raw():
+class Raw:
     """Raw MongoDB query document condition"""
-    
+
     def __init__(self, doc, *, record_type=None):
-        self.condition = doc
+        self.doc = doc
         self.record_type = record_type
-        
+
     def compile(self):
-        return self.condition
+        return self.doc
 
 class TagOnly():
     """Tag and value condition"""
