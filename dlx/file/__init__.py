@@ -301,7 +301,8 @@ class File(object):
         
     @classmethod
     def latest_by_identifier_language(cls, identifier, language):
-        return next(cls.find_by_identifier(identifier, language), None)
+        items = list(cls.find_by_identifier(identifier, language))
+        return items[-1] if items else None
         
     @classmethod
     def find_by_date(cls, date_from, date_to=None):
