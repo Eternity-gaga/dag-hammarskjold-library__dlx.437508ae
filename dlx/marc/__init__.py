@@ -2418,6 +2418,15 @@ class Subfield():
 
 class Literal(Subfield):
     def __init__(self, code, value):
+        """Initialize a Literal subfield with the given code and value
+    
+        Parameters
+        ----------
+        code : str
+            The single-character subfield code
+        value : str
+            The subfield's string value
+        """
         self.code = code
         self.value = value
 
