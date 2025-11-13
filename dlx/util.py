@@ -1026,8 +1026,7 @@ class Tokenizer:
     regex_punctuation = {
         'ASCII': r'\u0020-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007e',
         'Latin-1 Supplement': r'\u00a0-\u00bf',
-        'General Puncuation': r'\u2000-\u206f',
-        'Currency Symbols': r'\u20a0-\u20cf'
+        'General Puncuation': r'\u2000-\u206f'
     }
     
     @classmethod
@@ -1066,7 +1065,7 @@ class Tokenizer:
         
         string = ' '.join(Tokenizer.split_words(string))
 
-        return Tokenizer.asciify(string.upper()).lower().strip()
+        return Tokenizer.asciify(string.upper()).strip()
 
     @classmethod
     def tokenize(cls, string):
