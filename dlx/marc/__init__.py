@@ -608,7 +608,7 @@ class Marc(object):
         is given, the value of first instance of the tag and subfield in the
         record is returned.
         '''
-        
+    
         if tag[:2] == '00':
             if field := self.get_field(tag, place=0 if address is None else address[0]):
                 return field.value
@@ -616,15 +616,15 @@ class Marc(object):
             subfield = None
 
             if address:
+                # get first instance of the subfield code  
+                for field in self.get_fields(tag):
+                    subfield = field.get_subfield(code)
+            else:
                 if len(address) != 2:
                     raise Exception('Keyword agrgument "address" must be an iterable containing two ints')
                 else:
                     if field := self.get_field(tag, place=address[0]):
                         subfield = field.get_subfield(code, place=address[1])
-            else:
-                # get first instance of the subfield code  
-                for field in self.get_fields(tag):
-                    subfield = field.get_subfield(code)
 
             if subfield:
                 if language:
