@@ -1677,27 +1677,27 @@ class Auth(Marc):
     _acache = {}
 
     @classmethod
+    @classmethod
     def build_cache(cls):
-        '''Stores all auth headings to the the lookup cache for use in long
-        batch operations'''
-
-        total, chars = DB.auths.estimated_document_count(), 0
-
-        for i, auth in enumerate(AuthSet.from_query({})):
-            j = i + 1
-
-            for subfield in auth.heading_field.subfields:
-                if auth.id in Auth._cache:
-                    Auth._cache[auth.id][subfield.code] = subfield.value
-                else:
-                    Auth._cache[auth.id] = {subfield.code: subfield.value}
-
-            if j % 1000 == 0 or j == total:
-                status = f'Building auth cache: {j} / {total}'
-                print(('\b' * chars) + status, end='', flush=True)
-                chars = len(status)
-
-        print('\n')
+        """Stores all auth headings to the the lookup cache for use in long
+        batch operations"""
+    
+        # Clear existing cache
+        cls._cache = {}
+    
+        # Get all authority records
+        auths = AuthSet.from_query({})
+    
+        # Populate cache with heading values
+        for auth in auths:
+            if not auth.id:
+                continue
+            
+            cls._cache[auth.id] = {}
+        
+            if auth.heading_field:
+                for subfield in auth.heading_field.subfields:
+                    cls._cache[auth.id][subfield.code] = subfield.value
 
     @classmethod
     def lookup(cls, xref, code, language=None):
