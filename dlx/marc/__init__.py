@@ -737,11 +737,9 @@ class Marc(object):
         return self
 
     def set_values(self, *tuples):
+        """TODO: Implement this function"""
         for t in tuples:
-            tag, sub, val = t[0], t[1], t[2]
-            kwargs = t[3] if len(t) > 3 else {}
-            self.set(tag, sub, val, **kwargs)
-
+            self.set(t[0], t[1], t[2])
         return self
 
     def set_008(self):
