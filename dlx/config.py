@@ -296,14 +296,6 @@ class Config():
     def is_authority_controlled(record_type, tag, code):
         if record_type == 'bib':
             index = Config.bib_authority_controlled
-        elif record_type == 'auth':
-            index = Config.auth_authority_controlled
-
-        if tag not in index:
-            return False
-
-        if code in index[tag]:
-            return True
 
         return False
 
