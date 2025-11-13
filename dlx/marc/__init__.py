@@ -2235,9 +2235,27 @@ class Datafield(Field):
         return [self.ind1, self.ind2]
 
     def get_value(self, code, *, place=0):
-        sub = self.get_subfield(code, place=place)
-
-        return sub.value if sub else ''
+        """Returns the value of the specified subfield code at the given position.
+    
+        Parameters
+        ----------
+        code : str
+            The subfield code to get
+        place : int, optional
+            The position of the subfield to get (default is 0)
+        
+        Returns
+        -------
+        str or None
+            The subfield value if found, else None
+        """
+        count = 0
+        for sub in self.subfields:
+            if sub.code == code:
+                if count == place:
+                    return sub.value
+                count += 1
+        return None
 
     def get_values(self, *codes):
         if not codes:
