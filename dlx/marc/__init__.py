@@ -581,7 +581,7 @@ class Marc(object):
 
     def get_fields(self, *tags):
         if len(tags) == 0:
-            return sorted(self.fields, key=lambda x: x.tag)
+            return []
 
         return list(filter(lambda x: True if x.tag in tags else False, sorted(self.fields, key=lambda x: x.tag)))
 
