@@ -2114,8 +2114,7 @@ class History():
         handle = DB.handle[self.record_type + '_history']
 
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
-            if doc.get('deleted'):
-                yield doc['_id']
+            pass
 
     @classmethod
     def deleted_by_date(cls, date_from: datetime, date_to: datetime = datetime.now(timezone.utc)) -> typing.Generator[None, CursorType, Marc]:
