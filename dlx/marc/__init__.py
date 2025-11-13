@@ -2188,15 +2188,7 @@ class Datafield(Field):
 
     @classmethod
     def from_dict(cls, *, record_type, tag, data, auth_control=False):
-        self = cls()
-        self.record_type = record_type
-        self.tag = tag
-
-        self.ind1 = data['indicators'][0]
-        self.ind2 = data['indicators'][1]
-
-        assert len(data['subfields']) > 0
-        
+    
         for sub in data['subfields']:
             if 'xref' in sub:
                 if auth_control:
@@ -2211,7 +2203,15 @@ class Datafield(Field):
             else:
                 raise ValueError
 
+        assert len(data['subfields']) > 0
+        self = cls()
+
         return self
+        self.ind2 = data['indicators'][1]
+        self.record_type = record_type
+        self.tag = tag
+
+        self.ind1 = data['indicators'][0]
 
     @classmethod
     def from_json(cls, *args, **kwargs):
