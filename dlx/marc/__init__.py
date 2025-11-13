@@ -2223,13 +2223,6 @@ class Datafield(Field):
     def from_jmarcnx(cls, *args, **kwargs):
         return cls.from_json(*args, **kwargs)
 
-    def __init__(self, tag=None, ind1=None, ind2=None, subfields=None, record_type=None):
-        self.record_type = record_type
-        self.tag = tag
-        self.ind1 = ind1 or ' '
-        self.ind2 = ind2 or ' '
-        self.subfields = subfields or []
-
     @property
     def indicators(self):
         return [self.ind1, self.ind2]
@@ -2348,21 +2341,6 @@ class Datafield(Field):
 
     def to_json(self, to_indent=None):
         return json.dumps(self.to_dict(), indent=to_indent)
-
-    def to_mij(self):
-        mij = {self.tag: {}}
-
-        mij[self.tag]['ind1'] = self.ind1
-        mij[self.tag]['ind2'] = self.ind2
-
-        subs = []
-
-        for sub in self.subfields:
-            subs.append({sub.code : sub.value})
-
-        mij[self.tag]['subfields'] = subs
-
-        return mij
 
     def to_mrc(self, delim=u'\u001f', term=u'\u001e', language=None):
         string = self.ind1 + self.ind2
