@@ -834,20 +834,20 @@ class AtlasQuery():
 
     @classmethod
     def from_string(cls, string, *, record_type=None):
-        self = cls()
-        standard_query = Query.from_string(string)
-        standard_conditions = standard_query.conditions
-        self.conditions = []
-        
+
+        # save the rest of the standard query to use in $match aggregation stage
+        self.match = Query(*standard_conditions) if standard_conditions else None
+    
         # remove text conditions for conversion to Atlas conditions
         for i, cond in enumerate(standard_conditions):
             if isinstance(cond, Text):
                 self.conditions.append(standard_conditions.pop(i))
-
-        # save the rest of the standard query to use in $match aggregation stage
-        self.match = Query(*standard_conditions) if standard_conditions else None
+        self = cls()
+        self.conditions = []
+        standard_conditions = standard_query.conditions
 
         return self
+        standard_query = Query.from_string(string)
 
     def compile(self):
         pipeline = []
