@@ -136,20 +136,17 @@ class MarcSet():
 
     @classmethod
     def sort_table_header(cls, header: list) -> list:
-        # Sorts the header of a MarcSet in util.Table for for use in 
-        # (de)serialization
-
-        try:
-            return sorted(
-                header, 
-                key=lambda x: ( 
-                    (re.match(r'\d+\.(\w+)', x)).group(1), # sort by tag
-                    int(re.match(r'(\d+)\.', x).group(1)), # sort by prefix group
-                    (re.match(r'\d+\.\d{3}\$?(\w)?', x)).group(1) # sort by subfield code
-                )
-            )
-        except AttributeError:
-            raise Exception('Table header could not be parsed: ' + str(header))
+        """Sorts table headers so that subfield $0 is always first.
+    
+        Args:
+            header: List of header strings in format like '1.100$a', '2.245$b', etc.
+        
+        Returns:
+            List of headers sorted with $0 fields first, others in original order.
+        """
+        zero_fields = [h for h in header if '$0' in h]
+        other_fields = [h for h in header if '$0' not in h]
+        return zero_fields + other_fields
 
     @classmethod
     def from_table(cls, table, auth_control=True, auth_flag=False, field_check=None, delete_subfield_zero=True):
