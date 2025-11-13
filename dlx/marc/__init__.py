@@ -1826,8 +1826,6 @@ class Auth(Marc):
             and the second is the xref#
         """
 
-        cached = Auth._pcache.get(tag, {}).get(code, {}).get(string, None)
-
         if cached:
             return cached
 
@@ -1843,8 +1841,7 @@ class Auth(Marc):
             projection=dict.fromkeys(Config.auth_heading_tags(), 1),
             limit=limit
         )
-        results = list(auths)
-        
+    
         Auth._pcache.setdefault(tag, {}).setdefault(code, {}).update({string: results})
 
         return results
