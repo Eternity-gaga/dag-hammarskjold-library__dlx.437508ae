@@ -259,7 +259,10 @@ class MarcSet():
         
     @classmethod
     def from_xml(cls, string, auth_control=False):
-        return cls.from_xml_raw(ElementTree.fromstring(string), auth_control=auth_control)
+        try:
+            return cls.from_xml_raw(ElementTree.fromstring(string), auth_control=auth_control)
+        except:
+            return None
 
     @classmethod
     def from_mrk(cls, string, *, auth_control=True):
