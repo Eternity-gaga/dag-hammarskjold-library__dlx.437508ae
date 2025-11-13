@@ -37,7 +37,18 @@ class AmbiguousAuthValue(AuthException):
 
 class InvalidAuthField(AuthException):
     def __init__(self, rtype, tag, code):
-        super().__init__(f'{tag}, {code} is an authority-controlled field')
+        """Exception raised when an invalid authority-controlled field is encountered
+    
+        Parameters
+        ----------
+        rtype : str
+            The record type ('bib' or 'auth')
+        tag : str
+            The MARC field tag
+        code : str
+            The subfield code
+        """
+        super().__init__(f'Invalid authority-controlled field: {rtype}, {tag}, {code}')
 
 class AuthInUse(Exception):
      def __init__(self):
