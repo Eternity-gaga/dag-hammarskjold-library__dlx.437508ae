@@ -454,7 +454,7 @@ class Marc(object):
 
     @classmethod
     def from_id(cls, idx, *args, **kwargs):
-        return cls.from_query({'_id' : idx}, *args, **kwargs)
+        return cls.from_query(idx, *args, **kwargs)
 
     @classmethod
     def match_ids(cls, *ids, **kwargs):
