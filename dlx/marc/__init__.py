@@ -2150,31 +2150,82 @@ class Field():
         raise Exception('This is a stub')
 
 class Controlfield(Field):
+
     def __eq__(self, other):
+        """Compares two Controlfield objects for equality.
+        
+        Returns True if both have same tag and value, False otherwise.
+        """
         if not isinstance(other, Controlfield):
             return False
-        
-        if self.tag != other.tag:
-            return False
-
-        return self.value == other.value
+        return self.tag == other.tag and self.value == other.value
 
     def __init__(self, tag, value, record_type=None):
-        self.record_type = record_type
+        """Initializes a Controlfield.
+        
+        Parameters
+        ----------
+        tag : str
+            The 3-digit MARC tag (e.g. '001', '008')
+        value : str
+            The field's value
+        record_type : str, optional
+            Not used for Controlfield, maintained for consistency with Datafield
+        """
         self.tag = tag
-        self.value = value
+        self.value = str(value) if value is not None else ''
 
     def set(self, value):
-        self.value = value
+        """Sets the field's value.
+        
+        Parameters
+        ----------
+        value : str
+            The new value for the field
+        """
+        self.value = str(value) if value is not None else ''
 
     def to_mij(self):
+        """Converts to MARC-in-JSON format.
+        
+        Returns
+        -------
+        dict
+            The field in MARC-in-JSON format
+        """
         return {self.tag: self.value}
 
-    def to_mrc(self, term=u'\u001e', language=None):
+    def to_mrc(self, term=u'\x1e', language=None):
+        """Converts to MARC binary format.
+        
+        Parameters
+        ----------
+        term : str, optional
+            The field terminator character (default is MARC field terminator)
+        language : str, optional
+            Not used for Controlfield, maintained for consistency with Datafield
+            
+        Returns
+        -------
+        str
+            The field in MARC binary format
+        """
         return self.value + term
 
     def to_mrk(self, language=None):
-        return '={}  {}'.format(self.tag, self.value)
+        """Converts to MARC text format.
+        
+        Parameters
+        ----------
+        language : str, optional
+            Not used for Controlfield, maintained for consistency with Datafield
+            
+        Returns
+        -------
+        str
+            The field in MARC text format
+        """
+        return f'={self.tag}  {self.value}'
 
 class Datafield(Field):
     def __eq__(self, other):
