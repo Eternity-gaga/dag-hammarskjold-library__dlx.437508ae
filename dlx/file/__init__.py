@@ -368,7 +368,6 @@ class File(object):
             [
                 ('_id', self.id),
                 ('filename', self.filename),
-                ('identifiers', [SON([('type', idx.type), ('value', idx.value)]) for idx in self.identifiers]),
                 ('languages', self.languages),
                 ('mimetype', self.mimetype),
                 ('size', self.size),
@@ -378,11 +377,14 @@ class File(object):
                 ('user', self.user)
             ]
         )
+    
+        if self.identifiers:
+            data['identifiers'] = [SON([('type', idx.type), ('value', idx.value)]) for idx in self.identifiers]
         
         if self.updated:
             data['updated'] = self.updated
-            
-        return data 
+        
+        return data
     
     def to_dict(self):
         return self.to_bson().to_dict()
