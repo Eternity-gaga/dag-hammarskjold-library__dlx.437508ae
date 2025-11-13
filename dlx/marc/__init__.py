@@ -136,16 +136,13 @@ class MarcSet():
 
     @classmethod
     def sort_table_header(cls, header: list) -> list:
-        # Sorts the header of a MarcSet in util.Table for for use in 
-        # (de)serialization
-
         try:
             return sorted(
                 header, 
                 key=lambda x: ( 
-                    (re.match(r'\d+\.(\w+)', x)).group(1), # sort by tag
-                    int(re.match(r'(\d+)\.', x).group(1)), # sort by prefix group
-                    (re.match(r'\d+\.\d{3}\$?(\w)?', x)).group(1) # sort by subfield code
+                    (re.match(r'\d+\.(\w+)', x)).group(1),
+                    int(re.match(r'(\d+)\.', x).group(1)),
+                    (re.match(r'\d+\.\d{3}\$?(\w)', x)).group(1)
                 )
             )
         except AttributeError:
