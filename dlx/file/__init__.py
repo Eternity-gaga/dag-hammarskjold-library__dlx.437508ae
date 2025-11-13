@@ -279,6 +279,18 @@ class File(object):
         
     @classmethod
     def from_id(cls, idx):
+        """Retrieve a File by its ID (MD5 checksum)
+    
+        Parameters
+        ----------
+        idx : str
+            The MD5 checksum of the file
+        
+        Returns
+        -------
+        File or None
+            The File object if found, None otherwise
+        """
         return cls.find_one({'_id': idx})
     
     @classmethod
