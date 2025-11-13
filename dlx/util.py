@@ -63,15 +63,14 @@ class Table():
         self.index[rowx].setdefault(field_name, {})
 
         if existing := self.index[rowx].get(field_name):
-            # if this is a repeated field, append the next value into this cell
-            self.index[rowx][field_name] += f'||{value}'
+            self.index[rowx][field_name] = value
         else:
             self.index[rowx][field_name] = value
 
         if field_name not in self.header:
             self.header.append(field_name)
 
-        return self 
+        return self
         
     def get(self,rowx,field_name):
         return self.index[rowx][field_name]
