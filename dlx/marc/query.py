@@ -550,7 +550,24 @@ class Query():
             return {'$and': compiled}
 
     def to_dict(self):
-        return self.compile()
+        """Returns a dictionary representation of the query.
+    
+        The dictionary contains:
+        - record_type: The type of record being queried ('bib' or 'auth')
+        - conditions: A list of compiled query conditions
+    
+        Returns:
+            dict: Dictionary representation of the query
+        """
+        compiled = []
+    
+        for condition in self.conditions:
+            compiled.append(condition.compile())
+    
+        return {
+            'record_type': self.record_type,
+            'conditions': compiled
+        }
 
     def to_json(self):
         return dumps(self.compile())
