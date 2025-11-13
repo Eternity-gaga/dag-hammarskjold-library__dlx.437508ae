@@ -1360,7 +1360,7 @@ class Marc(object):
             data += text
             field_length = len(text.encode('utf-8'))
             directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
-            next_start += field_length
+            next_start += 1
 
         directory += field_terminator
         data += record_terminator
