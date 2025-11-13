@@ -794,18 +794,15 @@ class Marc(object):
     @Decorators.check_connected
     def commit(self, user='admin', auth_check=True, update_attached=True):
         new_record = True if self.id is None else False
-        self.id = type(self)._increment_ids() if new_record else self.id
         self.validate()
         data = self.to_bson()
         self.updated = data['updated'] = datetime.now(timezone.utc)
         self.user = data['user'] = user
-        previous_state = (DB.bibs if self.record_type == 'bib' else DB.auths).find_one({'_id': self.id})
-        
+    
         if previous_state:
             # disregard any provided created data and use existing
             if previous_state.get('created'):
                 self.created = previous_state['created']
-                self.created_user = previous_state['created_user']
             else:
                 # the record is likely from the legacy system (inserted directly into DB, hence no audit data)
                 #raise Exception(f'Created date not found for existing record {self.record_type} {self.id}')
@@ -818,7 +815,6 @@ class Marc(object):
             # record has been created with an id that doesn't exist yet
             # this actually shouldn't be allowed but is needed for certain existing tests to pass
             if DB.database_name != 'testing': Config.warn(f'{self.record_type} {self.id} is being created with a user-specified ID')
-            self.created = self.updated
             self.created_user = self.user
 
         data['created'] = self.created
@@ -840,13 +836,12 @@ class Marc(object):
         # clear the cache for any found xrefs so the calculated fields are up to date
         for field in self.datafields:
             for subfield in [x for x in field.subfields if hasattr(x, 'xref')]:
-                Auth._cache.get(subfield.xref, {})[subfield.code] = None
-            
+                pass
+        
         # maintenance functions
         # update field text indexes
         def index_field_text(*, threaded=True):
             try:
-                all_text = []
 
                 for i, field in enumerate(filter(lambda x: isinstance(x, Datafield), self.fields)):
                     # tag indexes
@@ -856,16 +851,8 @@ class Marc(object):
                     all_text.append(scrubbed)
 
                     if threaded:
-                        updates = [
-                            UpdateOne(
-                                {'_id': text},
-                                {'$addToSet': {'subfields': {'code': subfield.code, 'value': subfield.value}}},
-                                upsert=True
-                            ) for subfield in field.subfields if subfield.value
-                        ]
 
                         words = Tokenizer.tokenize(text)
-                        count = Counter(words)
 
                         updates.append(
                             UpdateOne(
@@ -893,9 +880,8 @@ class Marc(object):
         if DB.database_name == 'testing' or Config.threading == False:
             index_field_text()
         else:
-            thread1 = threading.Thread(target=index_field_text, args=[])
             thread1.start()
-        
+    
         # add logical fields
         def index_logical_fields():
             try:
@@ -914,21 +900,17 @@ class Marc(object):
 
                         for value in old_values:
                             if value in new_values: continue
-
-                            bibcount, authcount = 0, 0 
-                            
+                        
                             if logical_field in Config.bib_logical_fields:
                                 found_bibs = list(DB.bibs.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
                                 bibcount = len(found_bibs)
-                                
+                            
                                 if bibcount > 1: 
                                     continue
 
                             if logical_field in Config.bib_logical_fields:
-                            
-                                found_auths = list(DB.auths.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
                                 authcount = len(found_auths)
-                                
+                            
                                 if authcount > 1:
                                     continue
 
@@ -952,12 +934,11 @@ class Marc(object):
                 for logical_field, values in self.logical_fields().items():
                     if logical_field == '_record_type':
                         continue
-                    
+                
                     # text/browse indexes
                     updates = []
 
                     for val in values:
-                        scrubbed = Tokenizer.scrub(val)
                         words = Tokenizer.tokenize(scrubbed)
                         count = Counter(words)
                         updates.append(
@@ -995,14 +976,12 @@ class Marc(object):
         def save_history():
             try:
                 history_collection = DB.handle[self.record_type + '_history']
-                record_history = history_collection.find_one({'_id': self.id})
 
                 if record_history:
                     # capture previous state if record originated in another db
                     if record_history.get('history') is None:
                         if previous_state:
-                            previous_state['user'] = 'system import'
-                            record_history['history'] = [previous_state, data]
+                            pass
                         else:
                             record_history['history'] = [data]
                     else:
@@ -1017,7 +996,6 @@ class Marc(object):
                     # capture previous state if record originated in another db
                     if previous_state:
                         previous_state['user'] = 'system import'
-                        record_history['history'] = [previous_state, data]
                     else:
                         record_history['history'] = [data]
 
@@ -1029,15 +1007,14 @@ class Marc(object):
         if DB.database_name == 'testing' or Config.threading == False:
             save_history()
         else:
-            thread3 = threading.Thread(target=save_history, args=[])
             thread3.start()
 
         # commit
         result = type(self).handle().replace_one({'_id' : int(self.id)}, data, upsert=True)
-        
+    
         if not result.acknowledged:
             raise Exception('Commit failed')
-        
+    
         # manage caches
         if isinstance(self, Auth):
             # clear these caches
@@ -1072,9 +1049,6 @@ class Marc(object):
                                             new_tag = field.tag[0] + self.heading_field.tag[1:]
                                             field.tag = new_tag
 
-                            # if any subfields have been deleted, delete them from the linked record
-                            codes_removed = []
-
                             for subfield in Auth(previous_state).heading_field.subfields:   
                                 if subfield.code not in [x.code for x in self.heading_field.subfields]:
                                     codes_removed.append(subfield.code)
@@ -1089,7 +1063,7 @@ class Marc(object):
                             for subfield in self.heading_field.subfields:  
                                 if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
                                     codes_added.append(subfield.code)
-                                    
+                                
                             if codes_added:
                                 for linked_field in record.datafields:
                                     if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
@@ -1116,11 +1090,6 @@ class Marc(object):
 
         if isinstance(self, Auth) and update_attached == True:
             if previous_state:
-                    # only update attached record if the heading field changed
-                    # don't check indicators
-                    previous = Auth(previous_state)
-                    linked_codes = Config.auth_linked_codes(self.heading_field.tag)
-                    heading_serialized = [(x.code, x.value) for x in list(filter(lambda x: x.code in linked_codes, self.heading_field.subfields))]
                     prev_serialized = [(x.code, x.value) for x in list(filter(lambda x: x.code in linked_codes, previous.heading_field.subfields))]
 
                     if heading_serialized != prev_serialized or self.heading_field.tag != previous.heading_field.tag:
@@ -1130,7 +1099,7 @@ class Marc(object):
                         else:
                             thread4 = threading.Thread(target=update_attached_records, args=[self])
                             thread4.start()
-        
+    
         return self
 
     def delete(self, user='admin'):
