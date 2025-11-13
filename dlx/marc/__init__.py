@@ -2130,6 +2130,7 @@ class History():
 
 class BibHistory(History):
     def __init__(self):
+        """Initializes a BibHistory instance with record type and class properties"""
         self.record_class = Bib
         self.record_type = 'bib'
         super().__init__()
