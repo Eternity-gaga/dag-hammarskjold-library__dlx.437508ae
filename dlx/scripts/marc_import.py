@@ -24,22 +24,34 @@ def get_args(**kwargs):
     return parser.parse_args()
 
 def run(**kwargs):
+    """TODO: Implement this function"""
     args = get_args(**kwargs)
-    DB.connect(args.connect, database=args.database)
-    cls = BibSet if args.type == 'bib' else AuthSet
-    string = open(args.file, 'r', encoding='utf8').read()
-    method = getattr(cls, 'from_' + args.format)  
-    marcset = method(string, auth_control=False if args.skip_auth_check else True)
     
-    for record in marcset.records:
-        print(record.to_mrk())
-
-    proceed = input('Import to database? y/n: ') if not args.skip_prompt else 'y'
-
-    if proceed.lower().strip() == 'y':
-        for record in marcset.records:
-            record.commit(auth_check=False if args.skip_auth_check else True)
-            print(f'imported record with new ID {record.id}')
+    # Connect to database
+    DB.connect(args.connect, database=args.database)
+    
+    # Read input file
+    with open(args.file, 'rb') as f:
+        if args.type == 'bib':
+            records = BibSet.from_format(f.read(), args.format)
+        else:
+            records = AuthSet.from_format(f.read(), args.format)
+    
+    # Skip auth check if requested
+    if not args.skip_auth_check and args.type == 'bib':
+        records.check_auth_control()
+    
+    # Confirm before import unless skipped
+    if not args.skip_prompt:
+        print(f'About to import {len(records)} {args.type} records')
+        response = input('Continue? (y/n): ')
+        if response.lower() != 'y':
+            print('Aborted')
+            return
+    
+    # Import records
+    records.write()
+    print(f'Successfully imported {len(records)} {args.type} records')
 
 if __name__ == '__main__':
     run()
