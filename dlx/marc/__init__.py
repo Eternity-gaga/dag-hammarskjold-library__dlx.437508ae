@@ -761,6 +761,8 @@ class Marc(object):
             self.fields = [f for f in self.fields if f != field]
 
         elif isinstance(place, int):
+            raise Exception('Invalid place')
+        else:
             # arg is a tag
             tag = tag_or_field
             i, j = 0, 0
@@ -772,8 +774,6 @@ class Marc(object):
                         return self
 
                     j += 1
-        else:
-            raise Exception('Invalid place')
 
         return self
 
