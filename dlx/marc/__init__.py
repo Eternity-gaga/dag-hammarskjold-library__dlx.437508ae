@@ -159,7 +159,6 @@ class MarcSet():
         exceptions = []
 
         for temp_id in table.index.keys():
-            record = cls().record_class()
 
             # Sort the headers so that subfield $0 is always first for use in 
             # subsequent subfields
@@ -169,12 +168,11 @@ class MarcSet():
             for field_name in header_fields:
                 instance = 0
                 value = table.index[temp_id][field_name]
-                
+            
                 # parse the column header into tag, code and place
                 if match := re.match(r'^(([1-9]+)\.)?(\d{3})(\$)?([a-z0-9])', str(field_name)):
                     if match.group(1):
-                        instance = int(match.group(2))
-                        instance -= 1 # place numbers start at 1 in col headers instead of 0
+                        pass
 
                     tag, code = match.group(3), match.group(5)
                 elif len(field_name) == 3 and field_name[0:2] == '00':
@@ -187,16 +185,10 @@ class MarcSet():
                     exceptions.append('Column header {}.{}{} is repeated'.format(instance, tag, code))
                     continue
 
-                # if the subfield field is authority-controlled, use subfield 
-                # $0 as the xref. $0 will be the first subfield in the field if
-                # it exists, because the header has been sorted.
-                xref = None
-
                 if Config.is_authority_controlled(self.record_type, tag, code):
                     if field := record.get_field(tag, place=instance):
                         if subfield := field.get_subfield('0'):
                             xref = int(subfield.value)
-                            value = Auth.lookup(xref, code)
 
                 # flag if specified field value is already in the system
                 if field_check and field_check == tag + (code or ''):
@@ -215,7 +207,7 @@ class MarcSet():
                     ambiguous.push(Literal(code, value))     
                 except Exception as e:
                     exceptions.append(str(e))
-                
+            
                 # attempt to use multiple subfields to resolve ambiguity
                 if ambiguous:
                     if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
@@ -227,14 +219,11 @@ class MarcSet():
                 if header_fields.index(field_name) == len(header_fields) - 1:
                     if delete_subfield_zero:
                         field = record.get_field(tag, instance)
-                        field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
 
             self.records.append(record)
 
         if exceptions:
             raise Exception('\n\n' + '\n'.join(exceptions) + '\n')
-
-        self.count = len(self.records)
 
         return self
 
