@@ -800,7 +800,7 @@ class Marc(object):
         self.updated = data['updated'] = datetime.now(timezone.utc)
         self.user = data['user'] = user
         previous_state = (DB.bibs if self.record_type == 'bib' else DB.auths).find_one({'_id': self.id})
-        
+    
         if previous_state:
             # disregard any provided created data and use existing
             if previous_state.get('created'):
@@ -836,12 +836,6 @@ class Marc(object):
                             raise InvalidAuthXref(self.record_type, field.tag, subfield.code, subfield.xref)
 
         if auth_check: auth_validate()
-
-        # clear the cache for any found xrefs so the calculated fields are up to date
-        for field in self.datafields:
-            for subfield in [x for x in field.subfields if hasattr(x, 'xref')]:
-                Auth._cache.get(subfield.xref, {})[subfield.code] = None
-            
         # maintenance functions
         # update field text indexes
         def index_field_text(*, threaded=True):
@@ -895,7 +889,7 @@ class Marc(object):
         else:
             thread1 = threading.Thread(target=index_field_text, args=[])
             thread1.start()
-        
+    
         # add logical fields
         def index_logical_fields():
             try:
@@ -912,39 +906,6 @@ class Marc(object):
                         if new_values is None: continue
                         updates = []
 
-                        for value in old_values:
-                            if value in new_values: continue
-
-                            bibcount, authcount = 0, 0 
-                            
-                            if logical_field in Config.bib_logical_fields:
-                                found_bibs = list(DB.bibs.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                bibcount = len(found_bibs)
-                                
-                                if bibcount > 1: 
-                                    continue
-
-                            if logical_field in Config.bib_logical_fields:
-                            
-                                found_auths = list(DB.auths.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                authcount = len(found_auths)
-                                
-                                if authcount > 1:
-                                    continue
-
-                            if bibcount + authcount == 0:
-                                # no records exist with this value
-                                updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'auth':
-                                if authcount == 1:
-                                    if self.id == found_auths[0]['_id']:
-                                        if bibcount == 0:
-                                            updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'bib':
-                                if bibcount == 1:
-                                    if self.id == found_bibs[0]['_id']:
-                                        updates.append(DeleteOne({'_id': value}))
-
                         if updates:
                             DB.handle[f'_index_{logical_field}'].bulk_write(updates)
 
@@ -952,7 +913,7 @@ class Marc(object):
                 for logical_field, values in self.logical_fields().items():
                     if logical_field == '_record_type':
                         continue
-                    
+                
                     # text/browse indexes
                     updates = []
 
@@ -979,11 +940,6 @@ class Marc(object):
         # assign logical fields here
         for field, vals in self.logical_fields().items(): 
             data[field] = vals
-
-        # get rid of any logical fields in the data that no longer exist
-        for field in (Config.bib_logical_fields if self.record_type == 'bib' else Config.auth_logical_fields).keys():
-            if field not in self.logical_fields():
-                self.data.pop(field, None)
 
         if DB.database_name == 'testing' or Config.threading == False:
             index_logical_fields()
@@ -1034,10 +990,10 @@ class Marc(object):
 
         # commit
         result = type(self).handle().replace_one({'_id' : int(self.id)}, data, upsert=True)
-        
+    
         if not result.acknowledged:
             raise Exception('Commit failed')
-        
+    
         # manage caches
         if isinstance(self, Auth):
             # clear these caches
@@ -1048,68 +1004,12 @@ class Marc(object):
             Auth._cache[self.id] = {}
 
             if hf := self.heading_field:
-                for subfield in hf.subfields:
-                    Auth._cache[self.id][subfield.code] = self.heading_value(subfield.code)
+                pass
 
         # auth attached records update
         def update_attached_records(auth):
             try:
                 if auth.record_type != 'auth': raise Exception('Record type must be auth')
-
-                for record in auth.list_attached():
-                    def do_update():
-                        try:
-                            if isinstance(record, Auth) and auth.id in [x.id for x in record.list_attached(usage_type='auth')]:
-                                # prevent feedback loops
-                                record.commit(user=auth.user, auth_check=False, update_attached=False)
-                                return
-
-                            # if the heading field tag changed, change the tag in linked record
-                            if self.heading_field.tag != Auth(previous_state).heading_field.tag:
-                                for field in record.datafields:
-                                    for subfield in filter(lambda x: hasattr(x, 'xref'), field.subfields):
-                                        if subfield.xref == self.id:
-                                            new_tag = field.tag[0] + self.heading_field.tag[1:]
-                                            field.tag = new_tag
-
-                            # if any subfields have been deleted, delete them from the linked record
-                            codes_removed = []
-
-                            for subfield in Auth(previous_state).heading_field.subfields:   
-                                if subfield.code not in [x.code for x in self.heading_field.subfields]:
-                                    codes_removed.append(subfield.code)
-
-                            for linked_field in record.datafields:
-                                if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]:                                        
-                                    linked_field.subfields = [x for x in linked_field.subfields if x.code not in codes_removed]
-
-                            # if any subfields have been added, add them to the linked record
-                            codes_added = []
-
-                            for subfield in self.heading_field.subfields:  
-                                if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
-                                    codes_added.append(subfield.code)
-                                    
-                            if codes_added:
-                                for linked_field in record.datafields:
-                                    if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
-                                        for code in codes_added:
-                                            linked_field.subfields.append(Linked(code, self.id))
-
-                            record.commit(user=auth.user, auth_check=False)
-                        except Exception as err:
-                            LOGGER.exception(err)
-                            raise err
-
-                        # for debugging
-                        DB.handle['auth_linked_update_log'].insert_one({'record_type': record.record_type, 'record_id': record.id, 'action': 'updated', 'triggered_by': auth.id, 'time': datetime.now(timezone.utc)})
-
-                    if 1: #DB.database_name == 'testing':
-                        do_update()
-                    else:
-                        # subthreading here doesn't work ?
-                        subthread = threading.Thread(target=do_update, args=[])
-                        subthread.start()
             except Exception as err:
                     LOGGER.exception(err)
                     raise err
@@ -1130,7 +1030,7 @@ class Marc(object):
                         else:
                             thread4 = threading.Thread(target=update_attached_records, args=[self])
                             thread4.start()
-        
+    
         return self
 
     def delete(self, user='admin'):
