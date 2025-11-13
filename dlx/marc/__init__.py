@@ -1461,7 +1461,26 @@ class Marc(object):
         return root
 
     def to_xml(self, *tags, language=None, xref_prefix='', write_id=True):
-        return ElementTree.tostring(self.to_xml_raw(write_id= write_id, language=language, xref_prefix=xref_prefix), encoding='utf-8').decode('utf-8')
+        """Converts the MARC record to XML format.
+    
+        Parameters
+        ----------
+        *tags : str
+            Optional field tags to include in the output. If not provided, all fields are included.
+        language : str, optional
+            Language code for translations if available.
+        xref_prefix : str, optional
+            Prefix to add to xref values.
+        write_id : bool, optional
+            Whether to include the record ID in the output (default: True).
+        
+        Returns
+        -------
+        str
+            The XML representation of the record.
+        """
+        root = self.to_xml_raw(*tags, language=language, xref_prefix=xref_prefix, write_id=write_id)
+        return ElementTree.tostring(root, encoding='utf-8').decode('utf-8')
 
     def to_jmarcnx(self):
         xrec = type(self)()
