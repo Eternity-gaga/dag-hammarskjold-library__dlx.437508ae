@@ -764,14 +764,6 @@ class Marc(object):
             # arg is a tag
             tag = tag_or_field
             i, j = 0, 0
-
-            for i, field in enumerate(self.fields):
-                if field.tag == tag:
-                    if j == place:
-                        del self.fields[i]
-                        return self
-
-                    j += 1
         else:
             raise Exception('Invalid place')
 
