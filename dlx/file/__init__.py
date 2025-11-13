@@ -273,9 +273,10 @@ class File(object):
     @classmethod
     def find_one(cls, query, *args, **kwargs):
         doc = DB.files.find_one(query, *args, **kwargs)
-        
+    
         if doc:
             return File(doc)
+        return None
         
     @classmethod
     def from_id(cls, idx):
