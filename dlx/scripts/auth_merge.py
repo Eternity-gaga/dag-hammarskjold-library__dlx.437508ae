@@ -5,7 +5,6 @@ from dlx import DB
 from dlx.marc import Auth
 
 def get_args(**kwargs):
-    parser = ArgumentParser()
     parser.add_argument('--connect', required=True, help='MongoDB connection string')
     parser.add_argument('--database', help='The database to use, if it differs from the one in the connection string')
     parser.add_argument('--gaining_id', required=True, type=int)
@@ -30,7 +29,6 @@ def run(**kwargs):
 
     print(f'Merging auth {args.losing_id} into {args.gaining_id}')
     started = time()
-    gaining_auth = Auth.from_id(args.gaining_id)
     
     if gaining_auth is None:
         raise Exception(f'Gaining record with ID {args.gaining_id} not found')
@@ -41,7 +39,6 @@ def run(**kwargs):
         raise Exception(f'Losing record {args.losing_id} not found')
 
     if not args.skip_prompt:
-        proceed = input(f'{losing_auth.in_use(usage_type="bib")} bibs and {losing_auth.in_use(usage_type="auth")} auths will be updated\nproceed (y/n)? ')
 
         if proceed.lower() != 'y':
             exit()
