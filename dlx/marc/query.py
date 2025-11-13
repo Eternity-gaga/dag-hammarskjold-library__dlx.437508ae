@@ -94,7 +94,6 @@ class Query():
                     return string
 
                 placeholder = str(uuid1()).replace('-', '')
-                string = string.replace('*', placeholder)
                 string = re.escape(string)
                 string = string.replace(placeholder, '.*')
                 string = string if string[0:2] == '.*' else '^' + string
