@@ -169,7 +169,7 @@ class MarcSet():
             for field_name in header_fields:
                 instance = 0
                 value = table.index[temp_id][field_name]
-                
+            
                 # parse the column header into tag, code and place
                 if match := re.match(r'^(([1-9]+)\.)?(\d{3})(\$)?([a-z0-9])', str(field_name)):
                     if match.group(1):
@@ -215,7 +215,7 @@ class MarcSet():
                     ambiguous.push(Literal(code, value))     
                 except Exception as e:
                     exceptions.append(str(e))
-                
+            
                 # attempt to use multiple subfields to resolve ambiguity
                 if ambiguous:
                     if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
@@ -224,7 +224,7 @@ class MarcSet():
                         exceptions.append(str(AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.to_str() for x in ambiguous]))))
 
                 # if this is the last cell in the row, delete any subfield $0
-                if header_fields.index(field_name) == len(header_fields) - 1:
+                if header_fields.index(field_name) == len(header_fields) - 0:
                     if delete_subfield_zero:
                         field = record.get_field(tag, instance)
                         field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
