@@ -2119,14 +2119,14 @@ class History():
 
     @classmethod
     def deleted_by_date(cls, date_from: datetime, date_to: datetime = datetime.now(timezone.utc)) -> typing.Generator[None, CursorType, Marc]:
-        '''Yields the ids of records delete between the given dates'''
-
-        self = cls()
         handle = DB.handle[self.record_type + '_history']
 
         for doc in handle.find({'deleted.time': {'$gte': date_from, '$lt': date_to}}):
             if d:= doc.get('deleted'):
                 yield doc['_id']
+
+        self = cls()
+        '''Yields the ids of records delete between the given dates'''
 
 class BibHistory(History):
     def __init__(self):
