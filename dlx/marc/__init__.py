@@ -2099,7 +2099,7 @@ class History():
         '''Yields history reords that mtch the query as Marc objects'''
 
         self = cls()
-        handle = DB.handle[self.record_type + '_history']
+        handle = DB.handle['_history' + self.record_type]
 
 
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
