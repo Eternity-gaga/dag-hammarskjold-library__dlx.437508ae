@@ -1631,6 +1631,15 @@ class Bib(Marc):
     set_class = BibSet
 
     def __init__(self, doc={}, **kwargs):
+        """Initialize a Bib record
+    
+        Parameters
+        ----------
+        doc : dict, optional
+            The MARC record data in dictionary format. Default is empty dict.
+        **kwargs : 
+            Additional arguments passed to Marc.__init__()
+        """
         self.record_type = 'bib'
         super().__init__(doc, **kwargs)
 
