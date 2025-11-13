@@ -1571,7 +1571,7 @@ class Marc(object):
 
         assert isinstance(root, ElementTree.Element)
         self = cls()
-            
+        
         for node in filter(lambda x: re.search('controlfield$', x.tag), root):
             self.set(node.attrib['tag'], None, node.text)
 
@@ -1584,7 +1584,7 @@ class Marc(object):
             xref = None
 
             for subfield_node in copy.deepcopy(tag_nodes): # use a copy to prevent the iterating orginal
-                if subfield_node.attrib['code'] == '0':
+                if subfield_node.attrib['code'] == '0' or subfield_node.attrib['code'] == '9':
                     xref = int(''.join([x for x in subfield_node.text if ord(x) >= 48 and ord(x) <= 57]))
 
             # iterate though nodes and set the marc values
@@ -1610,12 +1610,12 @@ class Marc(object):
                         field.set(code, xref, auth_control=auth_control, place='+')
                     else:
                         raise AmbiguousAuthValue(self.record_type, tag, '*', str([x.to_str() for x in ambiguous]))
-            
+        
             if delete_subfield_zero:
                 field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-                
-            self.fields.append(field)
             
+            self.fields.append(field)
+        
         return self
         
     @classmethod
