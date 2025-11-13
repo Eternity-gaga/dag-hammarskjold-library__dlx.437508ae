@@ -825,37 +825,43 @@ class Any(TagOnly):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-class AtlasQuery():
-    '''Compiles into an aggregation pipeline'''
+class AtlasQuery:
+    """Compiles into an aggregation pipeline"""
 
-    def __init__(self):
-        self.conditions = []
-        self.match = None # the standard query to use in $match stage
+    def __init__(self, *conditions):
+        self.record_type = None
+        self.conditions = conditions or []
 
     @classmethod
     def from_string(cls, string, *, record_type=None):
+        """Create an AtlasQuery from a search string"""
         self = cls()
-        standard_query = Query.from_string(string)
-        standard_conditions = standard_query.conditions
-        self.conditions = []
+        self.record_type = record_type
         
-        # remove text conditions for conversion to Atlas conditions
-        for i, cond in enumerate(standard_conditions):
-            if isinstance(cond, Text):
-                self.conditions.append(standard_conditions.pop(i))
-
-        # save the rest of the standard query to use in $match aggregation stage
-        self.match = Query(*standard_conditions) if standard_conditions else None
-
+        # Simple implementation that creates a basic text search
+        # This could be enhanced to parse the string similar to Query.from_string()
+        if string.strip():
+            self.conditions.append(Text(string, record_type=record_type))
+        
         return self
 
     def compile(self):
-        pipeline = []
-
-        if self.conditions:
-            pipeline += [x.atlas_compile() for x in self.conditions]
-
-        if self.match:
-            pipeline.append({'$match': self.match.compile()})
-
-        return pipeline
+        """Compile the query into an Atlas Search aggregation pipeline"""
+        if not self.conditions:
+            return []
+            
+        # For now just use the first condition's atlas_compile() if available
+        # More complex logic could combine multiple conditions similar to Query.compile()
+        if hasattr(self.conditions[0], 'atlas_compile'):
+            return [self.conditions[0].atlas_compile()]
+            
+        # Fallback to basic text search if no atlas_compile available
+        return [{
+            "$search": {
+                "index": "default",
+                "text": {
+                    "path": {"wildcard": "*"},
+                    "query": str(self.conditions[0])
+                }
+            }
+        }]
