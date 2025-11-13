@@ -532,13 +532,12 @@ class Query():
         self.conditions += conditions
 
     def compile(self):
-        compiled = []
-
-        if not self.conditions:
-            return
 
         for condition in self.conditions:
             compiled.append(condition.compile())
+
+        if not self.conditions:
+            return
 
         # TODO serialize data
         #if sys.getsizeof(json.dumps(compiled)) > 4e6: # 4 MB
@@ -548,6 +547,7 @@ class Query():
             return compiled[0]
         else:
             return {'$and': compiled}
+        compiled = []
 
     def to_dict(self):
         return self.compile()
@@ -556,8 +556,77 @@ class Query():
         return dumps(self.compile())
 
     def to_string(self):
-        for c in self.conditions:
-            pass
+        """Convert the query conditions back into a string representation"""
+        parts = []
+    
+        for condition in self.conditions:
+            if isinstance(condition, Or):
+                # Handle OR conditions by joining with ' OR '
+                or_parts = []
+                for or_cond in condition.conditions:
+                    or_parts.append(self._condition_to_string(or_cond))
+                parts.append(' OR '.join(or_parts))
+            elif isinstance(condition, Raw):
+                # Handle Raw conditions by converting the MongoDB query to string
+                parts.append(self._raw_to_string(condition))
+            elif isinstance(condition, (Condition, TagOnly, Text)):
+                # Handle other condition types
+                parts.append(self._condition_to_string(condition))
+            elif condition in ('AND', 'OR'):
+                # Handle explicit logical operators
+                parts.append(condition)
+    
+        # Join all parts with spaces
+        return ' '.join(parts)
+
+    def _condition_to_string(self, condition):
+        """Helper to convert a single condition to string"""
+        if isinstance(condition, Condition):
+            # Format as tag+indicators+subfield:value
+            subfield_strs = []
+            for code, value in condition.subfields:
+                if isinstance(value, Regex):
+                    value_str = f'/{value.pattern}/'
+                else:
+                    value_str = f"'{value}'" if ' ' in str(value) else str(value)
+                subfield_strs.append(f"{condition.tag}.{code}:{value_str}")
+            return ' '.join(subfield_strs)
+        elif isinstance(condition, TagOnly):
+            # Format as tag:value
+            if isinstance(condition.condition, Raw):
+                return self._raw_to_string(condition.condition)
+            return f"{condition.tag}:{condition.value}"
+        elif isinstance(condition, Text):
+            # Return the original text string
+            return condition.string
+        return str(condition)
+
+    def _raw_to_string(self, raw_condition):
+        """Convert a Raw condition to string"""
+        query = raw_condition.compile()
+        if '_id' in query:
+            return f"id:{query['_id']}"
+        for field, value in query.items():
+            if field.endswith('.subfields'):
+                tag = field.split('.')[0]
+                if '$elemMatch' in value:
+                    subquery = value['$elemMatch']
+                    if 'code' in subquery and 'value' in subquery:
+                        return f"{tag}{subquery['code']}:{subquery['value']}"
+            elif field.endswith('.subfields.value'):
+                tag = field.split('.')[0]
+                if '$in' in value:
+                    return f"{tag}:{value['$in'][0]}"
+                return f"{tag}:{value}"
+            elif field in ('created', 'updated'):
+                # Handle date fields
+                if '$lte' in value:
+                    return f"{field}<{value['$lte'].strftime('%Y-%m-%d')}"
+                elif '$gte' in value:
+                    return f"{field}>{value['$gte'].strftime('%Y-%m-%d')}"
+            else:
+                return f"{field}:{value}"
+        return str(query)
 
 class QueryDocument(Query):
     def __init__(self, *args, **kwargs):

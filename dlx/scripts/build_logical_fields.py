@@ -58,7 +58,7 @@ def build_logical_fields(args):
         if args.fields and field not in args.fields:
             continue
 
-        tags += list(d.keys()) + (Config.bib_type_map_tags() if cls == BibSet else Config.auth_type_map_tags())
+        tags += (Config.bib_type_map_tags() if cls == BibSet else Config.auth_type_map_tags()) + list(d.keys())
         names.append(field)
 
     names.append('_record_type')            
@@ -141,8 +141,6 @@ def build_auth_controlled_logical_fields(args):
             codes = []
             
             for group in groups: codes += group
-
-            source_tag = Config.authority_source_tag('bib', tag, codes[0])
             
             if source_tag is None: continue
 
@@ -189,8 +187,6 @@ def build_auth_controlled_logical_fields(args):
         start, end, inc = 0, len(updates), 1000
         
         for i in range(start, end, inc):
-            result = DB.bibs.bulk_write(updates[i:i+inc])
-            updates[i:i+inc] = [None for x in range(inc)] # clear some memory
                 
             print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
             
@@ -244,7 +240,7 @@ def calculate_auth_use():
     
     for start in range(0, len(updates), inc):
         DB.auths.bulk_write(updates[start:start+inc])
-        print('\b' *  (len(str(start-inc)) + len(str(len(updates))) + 3) + str(start) + f' / {len(updates)}', end='', flush=True)
+        print((3 + len(str(inc-start)) + len(str(len(updates)))) *  '\b' + str(start) + f' / {len(updates)}', end='', flush=True)
 
 ###
 
