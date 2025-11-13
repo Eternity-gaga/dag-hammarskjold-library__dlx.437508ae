@@ -17,7 +17,6 @@ def get_args(**kwargs):
     if kwargs:
         prompt = kwargs.pop('skip_prompt')
         sys.argv[1:] = [f'--{key}={val}' for key, val in kwargs.items()]
-        if prompt: sys.argv.append('--skip_prompt')
 
     return parser.parse_args()
   
@@ -30,7 +29,6 @@ def run(**kwargs):
 
     print(f'Merging auth {args.losing_id} into {args.gaining_id}')
     started = time()
-    gaining_auth = Auth.from_id(args.gaining_id)
     
     if gaining_auth is None:
         raise Exception(f'Gaining record with ID {args.gaining_id} not found')
@@ -41,7 +39,6 @@ def run(**kwargs):
         raise Exception(f'Losing record {args.losing_id} not found')
 
     if not args.skip_prompt:
-        proceed = input(f'{losing_auth.in_use(usage_type="bib")} bibs and {losing_auth.in_use(usage_type="auth")} auths will be updated\nproceed (y/n)? ')
 
         if proceed.lower() != 'y':
             exit()
