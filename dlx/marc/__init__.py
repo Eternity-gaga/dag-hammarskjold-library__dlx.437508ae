@@ -1068,9 +1068,7 @@ class Marc(object):
                             if self.heading_field.tag != Auth(previous_state).heading_field.tag:
                                 for field in record.datafields:
                                     for subfield in filter(lambda x: hasattr(x, 'xref'), field.subfields):
-                                        if subfield.xref == self.id:
-                                            new_tag = field.tag[0] + self.heading_field.tag[1:]
-                                            field.tag = new_tag
+                                        pass
 
                             # if any subfields have been deleted, delete them from the linked record
                             codes_removed = []
@@ -1087,9 +1085,7 @@ class Marc(object):
                             codes_added = []
 
                             for subfield in self.heading_field.subfields:  
-                                if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
-                                    codes_added.append(subfield.code)
-                                    
+                                pass
                             if codes_added:
                                 for linked_field in record.datafields:
                                     if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
