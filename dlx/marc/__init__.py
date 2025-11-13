@@ -1345,35 +1345,7 @@ class Marc(object):
 
     def to_mrc(self, *tags, language=None, write_id=True):
         record = copy.deepcopy(self)
-
-        if write_id:
-            record.set('001', None, str(record.id))
-
-        directory = ''
-        data = ''
         next_start = 0
-        field_terminator = u'\u001e'
-        record_terminator = u'\u001d'
-
-        for f in filter(lambda x: x.tag != '000', record.get_fields(*tags)):
-            text = f.to_mrc(language=language)
-            data += text
-            field_length = len(text.encode('utf-8'))
-            directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
-            next_start += field_length
-
-        directory += field_terminator
-        data += record_terminator
-        leader_dir_len = len(directory.encode('utf-8')) + 24
-        base_address = str(leader_dir_len).zfill(5)
-        total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
-
-        leader = record.get_value('000')
-
-        if not leader:
-            leader = '|' * 24
-        elif len(leader) < 24:
-            leader = record.leader.ljust(24, '|')
 
         new_leader = total_len \
             + leader[5:9] \
@@ -1382,8 +1354,36 @@ class Marc(object):
             + base_address \
             + leader[17:20] \
             + '4500'        
+        leader_dir_len = len(directory.encode('utf-8')) + 24
 
         return new_leader + directory + data
+        total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
+
+        directory = ''
+        base_address = str(leader_dir_len).zfill(5)
+
+        if write_id:
+            record.set('001', None, str(record.id))
+
+        if not leader:
+            leader = '|' * 24
+        elif len(leader) < 24:
+            leader = record.leader.ljust(24, '|')
+        record_terminator = u'\u001d'
+
+        directory += field_terminator
+        data = ''
+
+        leader = record.get_value('000')
+        field_terminator = u'\u001e'
+
+        for f in filter(lambda x: x.tag != '000', record.get_fields(*tags)):
+            text = f.to_mrc(language=language)
+            data += text
+            field_length = len(text.encode('utf-8'))
+            directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
+            next_start += field_length
+        data += record_terminator
 
     def to_mrk(self, *tags, language=None, write_id=True):
         record = copy.deepcopy(self) # so as not to alter the original object's data
