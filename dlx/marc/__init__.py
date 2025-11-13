@@ -461,10 +461,15 @@ class Marc(object):
         """
         Deprecated
         """
-
         warn('dlx.marc.Marc.match_ids() is deprecated. Use dlx.marc.MarcSet.from_ids() instead', DeprecationWarning)
-
-        return cls.find(filter={'_id' : {'$in' : [*ids]}})
+    
+        if not ids:
+            return
+        
+        query = {'_id': {'$in': list(ids)}}
+    
+        for doc in cls.handle().find(query, **kwargs):
+            yield cls(doc)
 
     @classmethod
     def match(cls, *matchers, **kwargs):
