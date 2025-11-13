@@ -662,7 +662,6 @@ class Marc(object):
             return next(filter(lambda x: x.code == code, self.get_field(tag).subfields), None)
 
     def get_subfields(self, tag, *codes, **kwargs):
-        place = kwargs.get('place')
 
         if isinstance(place, int):
             fields = [self.get_field(tag, place=place)]
@@ -676,11 +675,9 @@ class Marc(object):
         for field in fields:
             if isinstance(field, Controlfield):
                 return
-            
+        
             if not codes:
                 codes = list(set([x.code for x in field.subfields]))
-
-            subs += list(filter(lambda x: x.code in codes, field.subfields))
 
         return subs
 
