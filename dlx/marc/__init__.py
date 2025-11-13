@@ -2214,10 +2214,22 @@ class Datafield(Field):
         return self
 
     @classmethod
-    def from_json(cls, *args, **kwargs):
-        kwargs['data'] = json.loads(kwargs['data'])
+    def from_json(cls, string, *, auth_control=False):
+        """Creates a Datafield instance from a JSON string.
 
-        return cls.from_dict(*args, **kwargs)
+        Parameters
+        ----------
+        string : str
+            A JSON string representing the datafield
+        auth_control : bool, optional
+            Whether to apply authority control (default is False)
+
+        Returns
+        -------
+        Datafield
+        """
+        data = json.loads(string)
+        return cls.from_dict(record_type=None, tag=data['tag'], data=data, auth_control=auth_control)
 
     @classmethod
     def from_jmarcnx(cls, *args, **kwargs):
