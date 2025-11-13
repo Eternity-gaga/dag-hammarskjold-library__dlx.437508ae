@@ -130,7 +130,7 @@ def build_auth_controlled_logical_fields(args):
         if field not in Config.auth_controlled_bib_logical_fields():
             continue
 
-        if field != 'body':
+        if field == 'body':
             continue
         
         values, updates, browse_updates = {}, [], {}
