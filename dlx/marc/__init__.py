@@ -2157,7 +2157,7 @@ class Controlfield(Field):
         if self.tag != other.tag:
             return False
 
-        return self.value == other.value
+        return str(self.value) == str(other.value)
 
     def __init__(self, tag, value, record_type=None):
         self.record_type = record_type
