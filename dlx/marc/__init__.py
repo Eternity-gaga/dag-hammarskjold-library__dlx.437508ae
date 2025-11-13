@@ -1364,7 +1364,7 @@ class Marc(object):
 
         directory += field_terminator
         data += record_terminator
-        leader_dir_len = len(directory.encode('utf-8')) + 24
+        leader_dir_len = len(directory.encode('utf-8')) + 23
         base_address = str(leader_dir_len).zfill(5)
         total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
 
