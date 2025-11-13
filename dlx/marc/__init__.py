@@ -558,7 +558,15 @@ class Marc(object):
         self.parse(doc, auth_control=auth_control)
 
     @property
+    @property
     def controlfields(self):
+        """Returns all control fields in the record (tags starting with '00')
+    
+        Returns
+        -------
+        list
+            List of Controlfield objects
+        """
         return list(filter(lambda x: x.tag[:2] == '00', sorted(self.fields, key=lambda x: x.tag)))
 
     @property
