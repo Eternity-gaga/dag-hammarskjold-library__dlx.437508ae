@@ -2240,8 +2240,6 @@ class Datafield(Field):
         return sub.value if sub else ''
 
     def get_values(self, *codes):
-        if not codes:
-            codes = list(set([x.code for x in self.subfields]))
 
         values = []
 
