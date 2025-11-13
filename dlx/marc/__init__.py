@@ -1307,7 +1307,6 @@ class Marc(object):
     #### serializations
 
     def to_bson(self):
-        bson = SON()
         bson['_id'] = self.id
 
         for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
