@@ -425,22 +425,33 @@ class Marc(object):
             col.insert_one({'_id': 1, 'count': i})
 
             return i
-
+    
     @classmethod
-    def max_id(cls):
-        max_dict = next(cls.handle().aggregate([{'$sort' : {'_id' : -1}}, {'$limit': 1}, {'$project': {'_id': 1}}]), {})
-        
-        history_collection = DB.handle[cls.record_type + '_history']
-        deleted_dict = next(history_collection.aggregate([{'$sort' : {'_id' : -1}}, {'$limit': 1}, {'$project': {'_id': 1}}]), {})
-        
-        m, d = max_dict.get('_id') or 0, deleted_dict.get('_id') or 0
-            
-        return m if m > d else d
+    def from_table(cls, list_of_lists: list[list], auth_control=False, delete_subfield_zero=True):
+        if len(list_of_lists) != 2:
+            raise Exception('Table must contain exactly one header line and one data line: ' + str(list_of_lists))
 
-    @classmethod
-    @Decorators.check_connected
-    def handle(cls):
-        return DB.bibs if cls.__name__ == 'Bib' else DB.auths
+        return cls.set_class.from_table(Table(list_of_lists)).records[0]
+
+    def diff(self, other):
+        return Diff(self, other)
+
+    def history(self):
+        history_collection = DB.handle[self.record_type + '_history']
+        record_history = history_collection.find_one({'_id': self.id})
+
+        if record_history:
+            return [type(self)(x) for x in record_history['history']]
+        else:
+            return []
+
+    def get_values(self, tag, *codes, **kwargs):
+        if tag[:2] == '00':
+            return [field.value for field in self.get_fields(tag)]
+           
+        values = [sub.value for sub in self.get_subfields(tag, *codes, place=kwargs.get('place'))]
+
+        return list(filter(None, values))
 
     @classmethod
     def match_id(cls, idx):
@@ -453,18 +464,92 @@ class Marc(object):
         return cls.find_one(filter={'_id' : idx})
 
     @classmethod
-    def from_id(cls, idx, *args, **kwargs):
-        return cls.from_query({'_id' : idx}, *args, **kwargs)
+    def from_query(cls, *args, **kwargs):
+        if 'collation' not in kwargs and Config.marc_index_default_collation:
+            #warn('Collation not set. Using default collation set in config')
+            kwargs['collation'] = Config.marc_index_default_collation
+
+        return next(cls.set_class.from_query(*args, **kwargs), None)
+
+    #### serializations
+
+    def to_bson(self):
+        bson = SON()
+        bson['_id'] = self.id
+
+        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
+            bson[tag] = [f.value for f in self.get_fields(tag)]
+
+        for tag in filter(lambda x: x[0:2] != '00', self.get_tags()):
+            bson[tag] = [f.to_bson() for f in self.get_fields(tag)]
+
+        return bson
 
     @classmethod
-    def match_ids(cls, *ids, **kwargs):
-        """
-        Deprecated
-        """
+    def from_mrk(cls, string: str, auth_control=True, delete_subfield_zero=True):
+        self = cls()
 
-        warn('dlx.marc.Marc.match_ids() is deprecated. Use dlx.marc.MarcSet.from_ids() instead', DeprecationWarning)
+        for line in filter(None, string.split('\n')):
+            match = re.match(r'=(\w{3})  (.*)', line)            
+            tag, rest = match.group(1), match.group(2)
+            if tag == 'LDR': tag = '000'
 
-        return cls.find(filter={'_id' : {'$in' : [*ids]}})
+            if tag[:2] == '00':
+                field = Controlfield(tag, rest)
+            else:
+                ind1, ind2 = [x.replace('\\', ' ') for x in rest[:2]]
+                field = Datafield(record_type=cls.record_type, tag=tag, ind1=ind1, ind2=ind2)
+                ambiguous = []
+                
+                # capture the xref from subfield $0, if exists
+                if match := re.search(r'\$0(\d+)', rest[2:]):
+                    xref = int(match.group(1))
+                else:
+                    xref = None
+
+                # parse the subfields
+                for chunk in filter(None, rest[2:].split('$')):
+                    code, value = chunk[0], chunk[1:]
+
+                    if Config.is_authority_controlled(self.record_type, tag, code):
+                        value = xref if xref else value
+
+                    try:
+                        field.set(code, value, place='+', auth_control=auth_control)
+                    except(AmbiguousAuthValue):
+                        ambiguous.append(Literal(code, value))
+                
+                # attempt to use multiple subfields to resolve ambiguity
+                if ambiguous:
+                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
+                        field.set(code, xref, place='+', auth_control=auth_control)
+                    else:
+                        raise AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.value for x in ambiguous]))
+            
+                # remove subfield $0
+                if delete_subfield_zero:
+                    field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
+
+            self.fields.append(field)
+
+        return self
+
+    def delete_fields(self, *tags):
+        self.fields = list(filter(lambda x: x.tag not in tags, self.fields))
+
+        return self
+    @classmethod
+    def from_xml(cls, string, auth_control=True):
+        return cls.from_xml_raw(ElementTree.fromstring(string), auth_control=auth_control)
+
+    #### de-serializations
+
+    def from_mij(self, string):
+        pass
+
+    @property
+    def controlfields(self):
+        return list(filter(lambda x: x.tag[:2] == '00', sorted(self.fields, key=lambda x: x.tag)))
 
     @classmethod
     def match(cls, *matchers, **kwargs):
@@ -499,108 +584,16 @@ class Marc(object):
         for doc in cursor:
             yield cls(doc)
 
-    @classmethod
-    def find(cls, *args, **kwargs):
-        """
-        Deprecated
-        """
+    def set_values(self, *tuples):
+        for t in tuples:
+            tag, sub, val = t[0], t[1], t[2]
+            kwargs = t[3] if len(t) > 3 else {}
+            self.set(tag, sub, val, **kwargs)
 
-        warn('dlx.marc.Marc.find() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
+        return self
 
-        cursor = cls.handle().find(*args, **kwargs)
-
-        for doc in cursor:
-            yield cls(doc)
-
-    @classmethod
-    def find_one(cls, *args, **kwargs):
-        """
-        Deprecated
-        """
-
-        warn('dlx.marc.Marc.find_one() is deprecated. Use dlx.marc.Marc.from_query() instead', DeprecationWarning)
-
-        found = cls.handle().find_one(*args, **kwargs)
-
-        if found is not None:
-            return cls(found)
-
-    @classmethod
-    def from_query(cls, *args, **kwargs):
-        if 'collation' not in kwargs and Config.marc_index_default_collation:
-            #warn('Collation not set. Using default collation set in config')
-            kwargs['collation'] = Config.marc_index_default_collation
-
-        return next(cls.set_class.from_query(*args, **kwargs), None)
-
-    @classmethod
-    def count_documents(cls, *args, **kwargs):
-        """
-        Deprecated
-        """
-
-        warn('dlx.marc.Marc.count_documents() is deprecated. Use dlx.marc.MarcSet.count instead', DeprecationWarning)
-
-        return cls.handle().count_documents(*args, **kwargs)
-
-    # Instance methods
-
-    def __init__(self, doc={}, *, auth_control=False, **kwargs):
-        self.data = doc
-        self.id = int(doc['_id']) if '_id' in doc else None
-        self.created = doc.get('created')
-        self.created_user = doc.get('created_user')
-        self.updated = doc.get('updated')
-        self.user = doc.get('user')
-        self.text = doc.get('text')
-        self.words = doc.get('words')
-        self.fields = []
-        self.parse(doc, auth_control=auth_control)
-
-    @property
-    def controlfields(self):
-        return list(filter(lambda x: x.tag[:2] == '00', sorted(self.fields, key=lambda x: x.tag)))
-
-    @property
-    def datafields(self):
-        return list(filter(lambda x: x.tag[:2] != '00', sorted(self.fields, key=lambda x: x.tag)))
-
-    def parse(self, doc, *, auth_control=False):
-        for tag in filter(lambda x: re.match(r'^(\d{3}|[A-Z]{3})', x), doc.keys()):
-            if tag == '000':
-                self.leader = doc['000'][0]
-
-            if tag[:2] == '00':
-                for value in doc[tag]:
-                    self.fields.append(Controlfield(tag, value))
-            else:
-                for field in filter(lambda x: [s.get('xref') or s.get('value') for s in x.get('subfields')], doc[tag]):                
-                    self.fields.append(Datafield.from_dict(record_type=self.record_type, tag=tag, data=field, auth_control=auth_control))
-                
-    #### "get"-type methods
-
-    def get_fields(self, *tags):
-        if len(tags) == 0:
-            return sorted(self.fields, key=lambda x: x.tag)
-
-        return list(filter(lambda x: True if x.tag in tags else False, sorted(self.fields, key=lambda x: x.tag)))
-
-    def get_field(self, tag, place=0):
-        if place == 0:
-            return next(filter(lambda x: True if x.tag == tag else False, self.fields), None)
-        
-        try:
-            return self.get_fields(tag)[place]
-        except IndexError:
-            return
-
-    def get_values(self, tag, *codes, **kwargs):
-        if tag[:2] == '00':
-            return [field.value for field in self.get_fields(tag)]
-           
-        values = [sub.value for sub in self.get_subfields(tag, *codes, place=kwargs.get('place'))]
-
-        return list(filter(None, values))
+    def get_xref(self, tag, code, address=None):
+        return self.get_subfield(tag, code, address=address).xref 
 
     def get_value(self, tag: str, code: str = None, *, address: list = None, language: str = None) -> str:
         '''Returns a single value from a tag and subfield code combo. If an
@@ -634,19 +627,93 @@ class Marc(object):
 
         return ''
 
-    def get_tags(self):
-        return sorted(set([x.tag for x in self.get_fields()]))
+    def get_text(self, tag):
+        pass
 
-    def get_xrefs(self, *tags):
-        xrefs = []
+    @classmethod
+    @Decorators.check_connected
+    def handle(cls):
+        return DB.bibs if cls.__name__ == 'Bib' else DB.auths
 
-        for field in filter(lambda f: isinstance(f, Datafield), self.get_fields(*tags)):
-            xrefs += field.get_xrefs()
+    def to_mrk(self, *tags, language=None, write_id=True):
+        record = copy.deepcopy(self) # so as not to alter the original object's data
 
-        return xrefs
+        if write_id:
+            record.set('001', None, str(record.id))
+        
+        return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
 
-    def get_xref(self, tag, code, address=None):
-        return self.get_subfield(tag, code, address=address).xref 
+    #### utlities
+
+    def zmerge(self, to_merge):
+            # sets any value from to_merge if the field doesn't exist in self
+            # does not overwrite any values
+        
+            for field in to_merge.fields:
+            
+                if isinstance(field, Controlfield):
+                    val = self.get_value(field.tag)
+                    if val:
+                        for pos in range(len(val)):
+                            if val[pos] in [' ', '|']:
+                                val[pos] = field.value[pos]       
+                            self.set(field.tag, None, val)
+                    else:
+                    
+                        self.set(field.tag, None, field.value)
+                else:
+                    for sub in field.subfields:
+                        if not self.get_value(field.tag, sub.code):
+                            self.set(field.tag, sub.code, sub.value)
+        
+            return self
+            
+    def xmerge(self, to_merge, overwrite=False):
+        """Imports the fields from to_merge
+
+        Positional arguments
+        --------------------
+        to_merge : dlx.marc.Marc
+
+        Keyword Arguments
+        -----------------
+        overwrite : bool (default: False)
+            If True, overwrites any fields with the same tag from self with 
+            fields from to_merge. If False, adds the fields to self if the field
+            doesn't already exist in self
+
+        Returns
+        -------
+        self
+        """
+
+        assert isinstance(to_merge, Marc)
+
+        diff = self.diff(to_merge)
+        diffrec = type(self)()
+        diffrec.fields = diff.b
+
+        for tag in diffrec.get_tags():
+            for i, field in enumerate(diffrec.get_fields(tag)):
+                if isinstance(field, Controlfield):
+                    if overwrite:
+                        val = field.value
+
+                        for pos in range(len(val)):
+                            if val[pos] in [' ', '|']: 
+                                val = val[:pos] + field.value[pos] + val[pos+1:]
+
+                        self.set(field.tag, None, val, address=[i])
+
+                    elif not self.get_value(field.tag):
+                        self.fields.append(field)
+
+                else:
+                    for j, sub in enumerate(field.subfields):
+                        if overwrite or not self.get_value(field.tag, sub.code, address=[i, j]):
+                            self.set(field.tag, sub.code, getattr(sub, 'xref', None) or sub.value, address=[i, j])
+
+        return self
 
     def get_subfield(self, tag, code, address=None):
         if address:
@@ -661,98 +728,45 @@ class Marc(object):
         else:
             return next(filter(lambda x: x.code == code, self.get_field(tag).subfields), None)
 
-    def get_subfields(self, tag, *codes, **kwargs):
-        place = kwargs.get('place')
+    def to_mij(self):
+        mij = {}
+        mij['leader'] = self.get_value('000')
+        mij['fields'] = [field.to_mij() for field in self.get_fields()]
 
-        if isinstance(place, int):
-            fields = [self.get_field(tag, place=place)]
-        elif place is None:
-            fields = self.get_fields(tag)
-        else:
-            raise Exception('Invalid place')
+        return json.dumps(mij)
 
-        subs = []
+    def is_diff(self, other):
+        """Returns True if the other record is different"""
 
-        for field in fields:
-            if isinstance(field, Controlfield):
-                return
+        return Diff(self, other).different
+
+    @classmethod
+    def max_id(cls):
+        max_dict = next(cls.handle().aggregate([{'$sort' : {'_id' : -1}}, {'$limit': 1}, {'$project': {'_id': 1}}]), {})
+        
+        history_collection = DB.handle[cls.record_type + '_history']
+        deleted_dict = next(history_collection.aggregate([{'$sort' : {'_id' : -1}}, {'$limit': 1}, {'$project': {'_id': 1}}]), {})
+        
+        m, d = max_dict.get('_id') or 0, deleted_dict.get('_id') or 0
             
-            if not codes:
-                codes = list(set([x.code for x in field.subfields]))
+        return m if m > d else d
 
-            subs += list(filter(lambda x: x.code in codes, field.subfields))
+    @classmethod
+    def from_json(cls, string, auth_control=False):
+        return cls(doc=json.loads(string), auth_control=auth_control)
 
-        return subs
+    @classmethod
+    def find(cls, *args, **kwargs):
+        """
+        Deprecated
+        """
 
-    def get_text(self, tag):
-        pass
+        warn('dlx.marc.Marc.find() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
 
-    #### "set"-type methods
+        cursor = cls.handle().find(*args, **kwargs)
 
-    def set(self, tag, code, new_val, *, ind1=None, ind2=None, auth_control=True, address=[]):
-        if not new_val and not ind1 and not ind2:
-            return self
-            
-        field_place, subfield_place = 0, 0
-
-        if len(address) > 0:
-            field_place = address[0]
-
-            if not isinstance(field_place, int) and field_place != '+':
-                raise Exception('Invalid address')
-
-            if len(address) > 1:
-                subfield_place = address[1]
-
-                if not isinstance(subfield_place, int) and subfield_place != '+':
-                    raise Exception('Invalid address')
-
-        fields = self.get_fields(tag)
-
-        ### new field
-
-        if len(fields) == 0 or field_place == '+':
-            if tag[:2] == '00':
-                field = Controlfield(tag, new_val)
-                self.fields.append(field)
-            else:
-                field = Datafield(tag=tag, record_type=self.record_type)            
-                field.set(code, new_val, ind1=ind1, ind2=ind2, auth_control=auth_control)
-                self.fields.append(field)
-
-            return self
-
-        ### existing field
-
-        if len(fields) < field_place:
-            raise Exception('There is no field at {}/{}'.format(tag, field_place))
-
-        field = fields[field_place]
-
-        if isinstance(field, Controlfield):
-            field.value = new_val
-        else:
-            field.set(code, new_val, ind1=ind1 or None, ind2=ind2 or None, place=subfield_place, auth_control=auth_control)
-
-        return self
-
-    def set_values(self, *tuples):
-        for t in tuples:
-            tag, sub, val = t[0], t[1], t[2]
-            kwargs = t[3] if len(t) > 3 else {}
-            self.set(tag, sub, val, **kwargs)
-
-        return self
-
-    def set_008(self):
-        # sets position 0-5 and 7-10
-        text = self.get_value('008').ljust(40, '|')
-        date_tag, date_code = Config.date_field
-        pub_date = self.get_value(date_tag, date_code)
-        pub_year = pub_date[0:4].ljust(4, '|')
-        cat_date = datetime.now(timezone.utc).strftime('%y%m%d')
-
-        self.set('008', None, cat_date + text[6] + pub_year + text[11:])
+        for doc in cursor:
+            yield cls(doc)
 
     def delete_field(self, tag_or_field, place=0):
         if isinstance(tag_or_field, (Controlfield, Datafield)):
@@ -776,20 +790,6 @@ class Marc(object):
             raise Exception('Invalid place')
 
         return self
-
-    def delete_fields(self, *tags):
-        self.fields = list(filter(lambda x: x.tag not in tags, self.fields))
-
-        return self
-
-    ### store
-
-    def validate(self):
-        try:   
-            jsonschema.validate(instance=self.to_dict(), schema=Config.jmarc_schema, format_checker=jsonschema.FormatChecker())
-        except jsonschema.exceptions.ValidationError as e:
-            msg = '{} in {} : {}'.format(e.message, str(list(e.path)), self.to_json())
-            raise jsonschema.exceptions.ValidationError(msg)
     
     @Decorators.check_connected
     def commit(self, user='admin', auth_check=True, update_attached=True):
@@ -1133,285 +1133,42 @@ class Marc(object):
         
         return self
 
-    def delete(self, user='admin'):
-        if isinstance(self, Auth):
-            if self.in_use(usage_type='bib') or self.in_use(usage_type='auth'):
-                raise AuthInUse()
-        
-            for cache in ('_cache', '_xcache', '_pcache', '_langcache'):
-                getattr(Auth, cache)[self.id] = {}
-
-        def update_browse_collections():
-            try:
-                # update browse index if necessary
-                for field, values in self.logical_fields().items():
-                    if field == '_record_type': 
-                        continue
-                    
-                    updates = []
-
-                    for val in values:
-                        count = 0
-
-                        if field in Config.bib_logical_fields:
-                            count += len(list(DB.bibs.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-                        
-                        if field in Config.auth_logical_fields:
-                            count += len(list(DB.auths.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-
-                        if count in [0, 1]:
-                            # this record is the only instance of the value
-                            updates.append(DeleteOne({'_id': val}))
-
-                    if updates:
-                        DB.handle[f'_index_{field}'].bulk_write(updates)
-            except Exception as err:
-                LOGGER.exception(err)
-                raise err
-
-        if DB.database_name == 'testing' or Config.threading == False: 
-            update_browse_collections()
-        else:
-            thread = threading.Thread(target=update_browse_collections, args=[])
-            thread.start()
-        
-        history_collection = DB.handle[self.record_type + '_history']
-        record_history = history_collection.find_one({'_id': self.id})
-
-        if record_history is None or record_history.get('history') is None:
-            record_history = SON()
-            record_history['history'] = [self.to_bson()]
-
-        record_history['deleted'] = SON({'user': user, 'time': datetime.now(timezone.utc)})
-        history_collection.replace_one({'_id': self.id}, record_history, upsert=True)    
-
-        return type(self).handle().delete_one({'_id': self.id})
-
-    def history(self):
-        history_collection = DB.handle[self.record_type + '_history']
-        record_history = history_collection.find_one({'_id': self.id})
-
-        if record_history:
-            return [type(self)(x) for x in record_history['history']]
-        else:
-            return []
-
-    def logical_fields(self, *names):
-        """Returns a dict of the record's logical fields"""
-        
-        self._logical_fields = {}
-        logical_fields = getattr(Config, self.record_type + '_logical_fields') 
-        
-        for logical_field, tags in logical_fields.items():
-            if names and logical_field not in names:
-                continue
-            
-            for tag, subfield_groups in tags.items():
-                for group in subfield_groups:
-                    for field in self.get_fields(tag):
-                        value = ' '.join(field.get_values(*group) or [])
-                        
-                        if value:
-                            self._logical_fields.setdefault(logical_field, [])
-                            self._logical_fields[logical_field].append(value)
-
-        for subtype, match in Config.bib_type_map.items():
-            if self.get_value(*match[:2]) == match[2]:
-                self._logical_fields['_record_type'] = [subtype]
-        
-        self._logical_fields.setdefault('_record_type', ['default'])
-        self._logical_fields['_record_type'].append(self.record_type)
-
-        return self._logical_fields
-
-    #### utlities
-
-    def zmerge(self, to_merge):
-            # sets any value from to_merge if the field doesn't exist in self
-            # does not overwrite any values
-        
-            for field in to_merge.fields:
-            
-                if isinstance(field, Controlfield):
-                    val = self.get_value(field.tag)
-                    if val:
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']:
-                                val[pos] = field.value[pos]       
-                            self.set(field.tag, None, val)
-                    else:
-                    
-                        self.set(field.tag, None, field.value)
-                else:
-                    for sub in field.subfields:
-                        if not self.get_value(field.tag, sub.code):
-                            self.set(field.tag, sub.code, sub.value)
-        
-            return self
-            
-    def xmerge(self, to_merge, overwrite=False):
-        """Imports the fields from to_merge
-
-        Positional arguments
-        --------------------
-        to_merge : dlx.marc.Marc
-
-        Keyword Arguments
-        -----------------
-        overwrite : bool (default: False)
-            If True, overwrites any fields with the same tag from self with 
-            fields from to_merge. If False, adds the fields to self if the field
-            doesn't already exist in self
-
-        Returns
-        -------
-        self
+    @classmethod
+    def count_documents(cls, *args, **kwargs):
+        """
+        Deprecated
         """
 
-        assert isinstance(to_merge, Marc)
+        warn('dlx.marc.Marc.count_documents() is deprecated. Use dlx.marc.MarcSet.count instead', DeprecationWarning)
 
-        diff = self.diff(to_merge)
-        diffrec = type(self)()
-        diffrec.fields = diff.b
+        return cls.handle().count_documents(*args, **kwargs)
 
-        for tag in diffrec.get_tags():
-            for i, field in enumerate(diffrec.get_fields(tag)):
-                if isinstance(field, Controlfield):
-                    if overwrite:
-                        val = field.value
+    def set_008(self):
+        # sets position 0-5 and 7-10
+        text = self.get_value('008').ljust(40, '|')
+        date_tag, date_code = Config.date_field
+        pub_date = self.get_value(date_tag, date_code)
+        pub_year = pub_date[0:4].ljust(4, '|')
+        cat_date = datetime.now(timezone.utc).strftime('%y%m%d')
 
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']: 
-                                val = val[:pos] + field.value[pos] + val[pos+1:]
+        self.set('008', None, cat_date + text[6] + pub_year + text[11:])
 
-                        self.set(field.tag, None, val, address=[i])
+    # Instance methods
 
-                    elif not self.get_value(field.tag):
-                        self.fields.append(field)
+    def __init__(self, doc={}, *, auth_control=False, **kwargs):
+        self.data = doc
+        self.id = int(doc['_id']) if '_id' in doc else None
+        self.created = doc.get('created')
+        self.created_user = doc.get('created_user')
+        self.updated = doc.get('updated')
+        self.user = doc.get('user')
+        self.text = doc.get('text')
+        self.words = doc.get('words')
+        self.fields = []
+        self.parse(doc, auth_control=auth_control)
 
-                else:
-                    for j, sub in enumerate(field.subfields):
-                        if overwrite or not self.get_value(field.tag, sub.code, address=[i, j]):
-                            self.set(field.tag, sub.code, getattr(sub, 'xref', None) or sub.value, address=[i, j])
-
-        return self
-
-    def diff(self, other):
-        return Diff(self, other)
-
-    def is_diff(self, other):
-        """Returns True if the other record is different"""
-
-        return Diff(self, other).different
-
-    #### serializations
-
-    def to_bson(self):
-        bson = SON()
-        bson['_id'] = self.id
-
-        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
-            bson[tag] = [f.value for f in self.get_fields(tag)]
-
-        for tag in filter(lambda x: x[0:2] != '00', self.get_tags()):
-            bson[tag] = [f.to_bson() for f in self.get_fields(tag)]
-
-        return bson
-
-    def to_dict(self):
-        d = {}
-        d['_id'] = self.id
-
-        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
-            d[tag] = [f.value for f in self.get_fields(tag)]
-
-        for tag in filter(lambda x: x[0:2] != '00', self.get_tags()):
-            fields = list(filter(lambda x: x.get('subfields'), [f.to_dict() for f in self.get_fields(tag)]))
-            
-            if fields:
-                d[tag] = fields
-
-        return d
-
-    def to_json(self, to_indent=None):
-        return json.dumps(self.to_dict(), indent=to_indent)
-
-    def to_mij(self):
-        mij = {}
-        mij['leader'] = self.get_value('000')
-        mij['fields'] = [field.to_mij() for field in self.get_fields()]
-
-        return json.dumps(mij)
-
-    def to_mrc(self, *tags, language=None, write_id=True):
-        record = copy.deepcopy(self)
-
-        if write_id:
-            record.set('001', None, str(record.id))
-
-        directory = ''
-        data = ''
-        next_start = 0
-        field_terminator = u'\u001e'
-        record_terminator = u'\u001d'
-
-        for f in filter(lambda x: x.tag != '000', record.get_fields(*tags)):
-            text = f.to_mrc(language=language)
-            data += text
-            field_length = len(text.encode('utf-8'))
-            directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
-            next_start += field_length
-
-        directory += field_terminator
-        data += record_terminator
-        leader_dir_len = len(directory.encode('utf-8')) + 24
-        base_address = str(leader_dir_len).zfill(5)
-        total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
-
-        leader = record.get_value('000')
-
-        if not leader:
-            leader = '|' * 24
-        elif len(leader) < 24:
-            leader = record.leader.ljust(24, '|')
-
-        new_leader = total_len \
-            + leader[5:9] \
-            + 'a' \
-            + '22' \
-            + base_address \
-            + leader[17:20] \
-            + '4500'        
-
-        return new_leader + directory + data
-
-    def to_mrk(self, *tags, language=None, write_id=True):
-        record = copy.deepcopy(self) # so as not to alter the original object's data
-
-        if write_id:
-            record.set('001', None, str(record.id))
-        
-        return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
-
-    def to_str(self, *tags, language=None):
-        # non-standard format intended to be human readable
-        string = ''
-
-        for field in self.get_fields(*tags):
-            string += field.tag + '\n'
-
-            if isinstance(field, Controlfield):
-                string += '   ' + field.value + '\n'
-            else:
-                for sub in field.subfields:
-                    if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
-                        val = sub.translated(language)
-                    else:
-                        val = sub.value
-
-                    string += '   ' + sub.code + ': ' + val + '\n'
-
-        return string
+    def to_xml(self, *tags, language=None, xref_prefix='', write_id=True):
+        return ElementTree.tostring(self.to_xml_raw(write_id= write_id, language=language, xref_prefix=xref_prefix), encoding='utf-8').decode('utf-8')
 
     def to_xml_raw(self, *tags, language=None, xref_prefix='', write_id=True):
         record = copy.deepcopy(self) # so as not to alter the orginal object's underlying data
@@ -1460,109 +1217,139 @@ class Marc(object):
 
         return root
 
-    def to_xml(self, *tags, language=None, xref_prefix='', write_id=True):
-        return ElementTree.tostring(self.to_xml_raw(write_id= write_id, language=language, xref_prefix=xref_prefix), encoding='utf-8').decode('utf-8')
+    def get_subfields(self, tag, *codes, **kwargs):
+        place = kwargs.get('place')
 
-    def to_jmarcnx(self):
-        xrec = type(self)()
+        if isinstance(place, int):
+            fields = [self.get_field(tag, place=place)]
+        elif place is None:
+            fields = self.get_fields(tag)
+        else:
+            raise Exception('Invalid place')
 
-        if self.id:
-            xrec.id = self.id
+        subs = []
 
-        xrec.fields += self.controlfields
-
-        for field in self.datafields:
-            for i, subfield in enumerate(field.subfields):
-                if isinstance(subfield, Linked):
-                    new_subfield = Literal(subfield.code, subfield.value)
-                    field.subfields[i] = new_subfield
-
-            xrec.fields.append(field)
-
-        return xrec.to_json()
-
-    #### de-serializations
-
-    def from_mij(self, string):
-        pass
-
-    @classmethod
-    def from_mrc(cls, string):
-        '''Parses a MARC21 string (.mrc) into dlx.Marc'''
-        
-        self = cls()
-        base = string[12:17]
-        directory = string[24:int(base)-24]
-        data = string[base:]
-
-        while directory:
-            tag = directory[:3]
-            length = directory[3:7]
-            start = directory[7:12]
+        for field in fields:
+            if isinstance(field, Controlfield):
+                return
             
-            directory = directory[12:]
+            if not codes:
+                codes = list(set([x.code for x in field.subfields]))
+
+            subs += list(filter(lambda x: x.code in codes, field.subfields))
+
+        return subs
+
+    ### store
+
+    def validate(self):
+        try:   
+            jsonschema.validate(instance=self.to_dict(), schema=Config.jmarc_schema, format_checker=jsonschema.FormatChecker())
+        except jsonschema.exceptions.ValidationError as e:
+            msg = '{} in {} : {}'.format(e.message, str(list(e.path)), self.to_json())
+            raise jsonschema.exceptions.ValidationError(msg)
 
     @classmethod
-    def from_mrk(cls, string: str, auth_control=True, delete_subfield_zero=True):
-        self = cls()
+    def from_id(cls, idx, *args, **kwargs):
+        return cls.from_query({'_id' : idx}, *args, **kwargs)
 
-        for line in filter(None, string.split('\n')):
-            match = re.match(r'=(\w{3})  (.*)', line)            
-            tag, rest = match.group(1), match.group(2)
-            if tag == 'LDR': tag = '000'
+    def to_mrc(self, *tags, language=None, write_id=True):
+        record = copy.deepcopy(self)
 
+        if write_id:
+            record.set('001', None, str(record.id))
+
+        directory = ''
+        data = ''
+        next_start = 0
+        field_terminator = u'\u001e'
+        record_terminator = u'\u001d'
+
+        for f in filter(lambda x: x.tag != '000', record.get_fields(*tags)):
+            text = f.to_mrc(language=language)
+            data += text
+            field_length = len(text.encode('utf-8'))
+            directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
+            next_start += field_length
+
+        directory += field_terminator
+        data += record_terminator
+        leader_dir_len = len(directory.encode('utf-8')) + 24
+        base_address = str(leader_dir_len).zfill(5)
+        total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
+
+        leader = record.get_value('000')
+
+        if not leader:
+            leader = '|' * 24
+        elif len(leader) < 24:
+            leader = record.leader.ljust(24, '|')
+
+        new_leader = total_len \
+            + leader[5:9] \
+            + 'a' \
+            + '22' \
+            + base_address \
+            + leader[17:20] \
+            + '4500'        
+
+        return new_leader + directory + data
+
+    def get_tags(self):
+        return sorted(set([x.tag for x in self.get_fields()]))
+
+    @property
+    def datafields(self):
+        return list(filter(lambda x: x.tag[:2] != '00', sorted(self.fields, key=lambda x: x.tag)))
+
+    #### "set"-type methods
+
+    def set(self, tag, code, new_val, *, ind1=None, ind2=None, auth_control=True, address=[]):
+        if not new_val and not ind1 and not ind2:
+            return self
+            
+        field_place, subfield_place = 0, 0
+
+        if len(address) > 0:
+            field_place = address[0]
+
+            if not isinstance(field_place, int) and field_place != '+':
+                raise Exception('Invalid address')
+
+            if len(address) > 1:
+                subfield_place = address[1]
+
+                if not isinstance(subfield_place, int) and subfield_place != '+':
+                    raise Exception('Invalid address')
+
+        fields = self.get_fields(tag)
+
+        ### new field
+
+        if len(fields) == 0 or field_place == '+':
             if tag[:2] == '00':
-                field = Controlfield(tag, rest)
+                field = Controlfield(tag, new_val)
+                self.fields.append(field)
             else:
-                ind1, ind2 = [x.replace('\\', ' ') for x in rest[:2]]
-                field = Datafield(record_type=cls.record_type, tag=tag, ind1=ind1, ind2=ind2)
-                ambiguous = []
-                
-                # capture the xref from subfield $0, if exists
-                if match := re.search(r'\$0(\d+)', rest[2:]):
-                    xref = int(match.group(1))
-                else:
-                    xref = None
+                field = Datafield(tag=tag, record_type=self.record_type)            
+                field.set(code, new_val, ind1=ind1, ind2=ind2, auth_control=auth_control)
+                self.fields.append(field)
 
-                # parse the subfields
-                for chunk in filter(None, rest[2:].split('$')):
-                    code, value = chunk[0], chunk[1:]
+            return self
 
-                    if Config.is_authority_controlled(self.record_type, tag, code):
-                        value = xref if xref else value
+        ### existing field
 
-                    try:
-                        field.set(code, value, place='+', auth_control=auth_control)
-                    except(AmbiguousAuthValue):
-                        ambiguous.append(Literal(code, value))
-                
-                # attempt to use multiple subfields to resolve ambiguity
-                if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, place='+', auth_control=auth_control)
-                    else:
-                        raise AmbiguousAuthValue(self.record_type, field.tag, '*', str([x.value for x in ambiguous]))
-            
-                # remove subfield $0
-                if delete_subfield_zero:
-                    field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
+        if len(fields) < field_place:
+            raise Exception('There is no field at {}/{}'.format(tag, field_place))
 
-            self.fields.append(field)
+        field = fields[field_place]
+
+        if isinstance(field, Controlfield):
+            field.value = new_val
+        else:
+            field.set(code, new_val, ind1=ind1 or None, ind2=ind2 or None, place=subfield_place, auth_control=auth_control)
 
         return self
-    
-    @classmethod
-    def from_table(cls, list_of_lists: list[list], auth_control=False, delete_subfield_zero=True):
-        if len(list_of_lists) != 2:
-            raise Exception('Table must contain exactly one header line and one data line: ' + str(list_of_lists))
-
-        return cls.set_class.from_table(Table(list_of_lists)).records[0]
-    
-    @classmethod
-    def from_csv(cls, string: str, auth_control=False, delete_subfield_zero=True):
-        rows = [row for row in csv.reader(string.split('\n'))]
-
-        return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
 
     @classmethod
     def from_xml_raw(cls, root: ElementTree.Element, *, auth_control=True, delete_subfield_zero=True):
@@ -1618,13 +1405,226 @@ class Marc(object):
             
         return self
         
+
+    def to_str(self, *tags, language=None):
+        # non-standard format intended to be human readable
+        string = ''
+
+        for field in self.get_fields(*tags):
+            string += field.tag + '\n'
+
+            if isinstance(field, Controlfield):
+                string += '   ' + field.value + '\n'
+            else:
+                for sub in field.subfields:
+                    if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
+                        val = sub.translated(language)
+                    else:
+                        val = sub.value
+
+                    string += '   ' + sub.code + ': ' + val + '\n'
+
+        return string
+    
     @classmethod
-    def from_xml(cls, string, auth_control=True):
-        return cls.from_xml_raw(ElementTree.fromstring(string), auth_control=auth_control)
+    def from_csv(cls, string: str, auth_control=False, delete_subfield_zero=True):
+        rows = [row for row in csv.reader(string.split('\n'))]
+
+        return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
+
+    def to_json(self, to_indent=None):
+        return json.dumps(self.to_dict(), indent=to_indent)
+
+    def get_xrefs(self, *tags):
+        xrefs = []
+
+        for field in filter(lambda f: isinstance(f, Datafield), self.get_fields(*tags)):
+            xrefs += field.get_xrefs()
+
+        return xrefs
+
+    def get_field(self, tag, place=0):
+        if place == 0:
+            return next(filter(lambda x: True if x.tag == tag else False, self.fields), None)
+        
+        try:
+            return self.get_fields(tag)[place]
+        except IndexError:
+            return
 
     @classmethod
-    def from_json(cls, string, auth_control=False):
-        return cls(doc=json.loads(string), auth_control=auth_control)
+    def find_one(cls, *args, **kwargs):
+        """
+        Deprecated
+        """
+
+        warn('dlx.marc.Marc.find_one() is deprecated. Use dlx.marc.Marc.from_query() instead', DeprecationWarning)
+
+        found = cls.handle().find_one(*args, **kwargs)
+
+        if found is not None:
+            return cls(found)
+
+    def to_dict(self):
+        d = {}
+        d['_id'] = self.id
+
+        for tag in filter(lambda x: x[0:2] == '00', self.get_tags()):
+            d[tag] = [f.value for f in self.get_fields(tag)]
+
+        for tag in filter(lambda x: x[0:2] != '00', self.get_tags()):
+            fields = list(filter(lambda x: x.get('subfields'), [f.to_dict() for f in self.get_fields(tag)]))
+            
+            if fields:
+                d[tag] = fields
+
+        return d
+
+    @classmethod
+    def match_ids(cls, *ids, **kwargs):
+        """
+        Deprecated
+        """
+
+        warn('dlx.marc.Marc.match_ids() is deprecated. Use dlx.marc.MarcSet.from_ids() instead', DeprecationWarning)
+
+        return cls.find(filter={'_id' : {'$in' : [*ids]}})
+    #### "get"-type methods
+
+    def get_fields(self, *tags):
+        if len(tags) == 0:
+            return sorted(self.fields, key=lambda x: x.tag)
+
+        return list(filter(lambda x: True if x.tag in tags else False, sorted(self.fields, key=lambda x: x.tag)))
+
+    @classmethod
+    def from_mrc(cls, string):
+        '''Parses a MARC21 string (.mrc) into dlx.Marc'''
+        
+        self = cls()
+        base = string[12:17]
+        directory = string[24:int(base)-24]
+        data = string[base:]
+
+        while directory:
+            tag = directory[:3]
+            length = directory[3:7]
+            start = directory[7:12]
+            
+            directory = directory[12:]
+
+    def logical_fields(self, *names):
+        """Returns a dict of the record's logical fields"""
+        
+        self._logical_fields = {}
+        logical_fields = getattr(Config, self.record_type + '_logical_fields') 
+        
+        for logical_field, tags in logical_fields.items():
+            if names and logical_field not in names:
+                continue
+            
+            for tag, subfield_groups in tags.items():
+                for group in subfield_groups:
+                    for field in self.get_fields(tag):
+                        value = ' '.join(field.get_values(*group) or [])
+                        
+                        if value:
+                            self._logical_fields.setdefault(logical_field, [])
+                            self._logical_fields[logical_field].append(value)
+
+        for subtype, match in Config.bib_type_map.items():
+            if self.get_value(*match[:2]) == match[2]:
+                self._logical_fields['_record_type'] = [subtype]
+        
+        self._logical_fields.setdefault('_record_type', ['default'])
+        self._logical_fields['_record_type'].append(self.record_type)
+
+        return self._logical_fields
+
+    def parse(self, doc, *, auth_control=False):
+        for tag in filter(lambda x: re.match(r'^(\d{3}|[A-Z]{3})', x), doc.keys()):
+            if tag == '000':
+                self.leader = doc['000'][0]
+
+            if tag[:2] == '00':
+                for value in doc[tag]:
+                    self.fields.append(Controlfield(tag, value))
+            else:
+                for field in filter(lambda x: [s.get('xref') or s.get('value') for s in x.get('subfields')], doc[tag]):                
+                    self.fields.append(Datafield.from_dict(record_type=self.record_type, tag=tag, data=field, auth_control=auth_control))
+                
+
+    def to_jmarcnx(self):
+        xrec = type(self)()
+
+        if self.id:
+            xrec.id = self.id
+
+        xrec.fields += self.controlfields
+
+        for field in self.datafields:
+            for i, subfield in enumerate(field.subfields):
+                if isinstance(subfield, Linked):
+                    new_subfield = Literal(subfield.code, subfield.value)
+                    field.subfields[i] = new_subfield
+
+            xrec.fields.append(field)
+
+        return xrec.to_json()
+
+    def delete(self, user='admin'):
+        if isinstance(self, Auth):
+            if self.in_use(usage_type='bib') or self.in_use(usage_type='auth'):
+                raise AuthInUse()
+        
+            for cache in ('_cache', '_xcache', '_pcache', '_langcache'):
+                getattr(Auth, cache)[self.id] = {}
+
+        def update_browse_collections():
+            try:
+                # update browse index if necessary
+                for field, values in self.logical_fields().items():
+                    if field == '_record_type': 
+                        continue
+                    
+                    updates = []
+
+                    for val in values:
+                        count = 0
+
+                        if field in Config.bib_logical_fields:
+                            count += len(list(DB.bibs.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
+                        
+                        if field in Config.auth_logical_fields:
+                            count += len(list(DB.auths.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
+
+                        if count in [0, 1]:
+                            # this record is the only instance of the value
+                            updates.append(DeleteOne({'_id': val}))
+
+                    if updates:
+                        DB.handle[f'_index_{field}'].bulk_write(updates)
+            except Exception as err:
+                LOGGER.exception(err)
+                raise err
+
+        if DB.database_name == 'testing' or Config.threading == False: 
+            update_browse_collections()
+        else:
+            thread = threading.Thread(target=update_browse_collections, args=[])
+            thread.start()
+        
+        history_collection = DB.handle[self.record_type + '_history']
+        record_history = history_collection.find_one({'_id': self.id})
+
+        if record_history is None or record_history.get('history') is None:
+            record_history = SON()
+            record_history['history'] = [self.to_bson()]
+
+        record_history['deleted'] = SON({'user': user, 'time': datetime.now(timezone.utc)})
+        history_collection.replace_one({'_id': self.id}, record_history, upsert=True)    
+
+        return type(self).handle().delete_one({'_id': self.id})
 
 class Bib(Marc):
     record_type = 'bib'
