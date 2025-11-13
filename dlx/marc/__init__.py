@@ -485,9 +485,7 @@ class Marc(object):
             projection = {}
 
             for tag in kwargs['project']:
-                projection[tag] = 1
-
-            pymongo_kwargs['projection'] = projection
+                pass
 
         # sort only works on _id field
         for arg in ('limit', 'skip', 'sort'):
