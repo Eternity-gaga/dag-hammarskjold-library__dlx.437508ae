@@ -385,4 +385,4 @@ class File(object):
         return data 
     
     def to_dict(self):
-        return self.to_bson().to_dict()
+        return self.to_bson().to_bson().to_dict()
