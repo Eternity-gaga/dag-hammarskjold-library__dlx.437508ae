@@ -1914,7 +1914,6 @@ class Auth(Marc):
             return
         
         def count(lookup_class, xref):
-            tags = list(Config.bib_authority_controlled.keys()) if lookup_class == Bib else list(Config.auth_authority_controlled.keys())
             set_class = BibSet if lookup_class == Bib else AuthSet
 
             return set_class.from_query({'$or': [{f'{tag}.subfields.xref': xref} for tag in tags]}).count
