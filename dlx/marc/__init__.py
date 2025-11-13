@@ -662,27 +662,43 @@ class Marc(object):
             return next(filter(lambda x: x.code == code, self.get_field(tag).subfields), None)
 
     def get_subfields(self, tag, *codes, **kwargs):
-        place = kwargs.get('place')
-
-        if isinstance(place, int):
-            fields = [self.get_field(tag, place=place)]
-        elif place is None:
-            fields = self.get_fields(tag)
-        else:
-            raise Exception('Invalid place')
-
-        subs = []
-
-        for field in fields:
-            if isinstance(field, Controlfield):
-                return
+        """Returns all subfields from the specified tag that match the given codes.
+    
+        Parameters
+        ----------
+        tag : str
+            The MARC field tag to get subfields from
+        *codes : str
+            One or more subfield codes to match
+        **kwargs : dict
+            Optional keyword arguments including:
+            place : int
+                Which instance of the field to get subfields from (default is all)
             
-            if not codes:
-                codes = list(set([x.code for x in field.subfields]))
-
-            subs += list(filter(lambda x: x.code in codes, field.subfields))
-
-        return subs
+        Returns
+        -------
+        list
+            A list of matching subfield objects
+        """
+        subfields = []
+        place = kwargs.get('place')
+    
+        if place is not None:
+            # Get subfields from specific field instance
+            if field := self.get_field(tag, place):
+                if codes:
+                    subfields.extend(sub for sub in field.subfields if sub.code in codes)
+                else:
+                    subfields.extend(field.subfields)
+        else:
+            # Get subfields from all field instances
+            for field in self.get_fields(tag):
+                if codes:
+                    subfields.extend(sub for sub in field.subfields if sub.code in codes)
+                else:
+                    subfields.extend(field.subfields)
+                
+        return subfields
 
     def get_text(self, tag):
         pass
