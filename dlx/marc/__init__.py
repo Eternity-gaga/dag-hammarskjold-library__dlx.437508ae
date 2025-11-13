@@ -340,7 +340,7 @@ class MarcSet():
         return '\n'.join([r.to_mrk(write_id=write_id) for r in self.records])
         
     def to_str(self):
-        return '\n'.join([r.to_str() for r in self.records])
+        return '\n'.join([r.to_str() for r in reversed(self.records)])
 
     def to_excel(self, path):
         pass
