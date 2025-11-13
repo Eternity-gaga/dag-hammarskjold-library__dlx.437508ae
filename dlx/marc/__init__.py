@@ -2095,16 +2095,14 @@ class History():
         pass
 
     @classmethod
-    def from_query(cls, query: Query, **kwargs) -> typing.Generator[None, CursorType, Marc]:
-        '''Yields history reords that mtch the query as Marc objects'''
-
-        self = cls()
-        handle = DB.handle[self.record_type + '_history']
-
-
+    def from_query(cls, query: Query, **kwargs) ->typing.Generator[None,
+        CursorType, Marc]:
+        """Yields history reords that mtch the query as Marc objects"""
+        handle = DB.handle[cls.record_type + '_history']
+    
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
-            for version in doc['history']:
-                yield self.record_class(version)
+            for record in doc.get('history', []):
+                yield cls.record_class(record)
 
     @classmethod
     def find_deleted(cls, query: Query, **kwargs) -> typing.Generator[None, CursorType, int]:
