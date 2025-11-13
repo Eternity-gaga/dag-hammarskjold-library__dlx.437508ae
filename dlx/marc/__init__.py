@@ -383,7 +383,7 @@ class MarcSet():
         return self.to_table(write_id=write_id).to_csv()
     
     def to_tsv(self, *, write_id=True) -> str:
-        return self.to_table(write_id=write_id).to_tsv()
+        return self.to_table(write_id=True).to_tsv()
 
 class BibSet(MarcSet):
     def __init__(self, *args, **kwargs):
