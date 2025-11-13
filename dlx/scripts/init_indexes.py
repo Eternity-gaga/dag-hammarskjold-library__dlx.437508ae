@@ -14,8 +14,6 @@ parser.add_argument('--verbose', action='store_true')
 def run():
     args = parser.parse_args()
     DB.connect(args.connect, database=args.database)
-    
-    indexes = []
 
     print('creating file indexes...')
     indexes.append(DB.files.create_index('timestamp'))
@@ -32,12 +30,9 @@ def run():
     
     for _ in ['bibs', 'auths']:
         col = DB.handle[_]
-        auth_ctrl = getattr(Config, _[:-1] + '_authority_controlled')
         index_fields = getattr(Config, _[:-1] + '_index')
         case_ins = getattr(Config, _[:-1] + '_index_case_insensitive')
         logical_fields = getattr(Config, _[:-1] + '_logical_fields')
-        logical_numeric = getattr(Config, _[:-1] + '_index_logical_numeric')
-        text_weights = getattr(Config, _[:-1] + '_text_index_weights')
         
         print(f'creating {_} indexes...')
         indexes.append(
@@ -111,35 +106,6 @@ def run():
         #)
 
         print('creating logical field text collection indexes...')
-        for field in logical_fields.keys():
-            index_col = DB.handle[f'_index_{field}']
-            
-            # debug
-            #for k, v in index_col.index_information().items():
-            #    if v['key'][0][0] == '_fts':
-            #        index_col.drop_index(k)
-            
-            # not currently in use
-            #indexes.append(
-            #    index_col.create_index([('_id', 'text')], default_language='none')
-            #)
-
-            indexes.append(
-                index_col.create_index('text')
-            )
-            indexes.append(
-                index_col.create_index(
-                    'text',
-                    name='text_collated',
-                    collation=Config.marc_index_default_collation
-                )
-            )
-            indexes.append(
-                index_col.create_index('words')
-            )
-            indexes.append(
-                index_col.create_index('_record_type')
-            )
 
         print('creating tag field text indexes: ', end='', flush=True)
          # get all tags in collection
@@ -151,7 +117,6 @@ def run():
                 {"$group": {"_id": None, "keys": {"$addToSet": "$data"}}}
             ]
         )
-        tags = filter(lambda x: re.match('\d{3}', x), list(result)[0]['keys'])
     
         for tag in sorted(tags):
             print(tag + ' ', flush=True, end='')
@@ -176,10 +141,6 @@ def run():
         print('\n')
 
         print('Dropping extraneous indexes...')
-        for index in col.index_information().keys():
-            if index != '_id_' and index not in indexes:
-                # drop any other indexes on collection
-                col.drop_index(index)
 
     total = len(indexes)
     
