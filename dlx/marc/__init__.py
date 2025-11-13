@@ -2224,7 +2224,6 @@ class Datafield(Field):
         return cls.from_json(*args, **kwargs)
 
     def __init__(self, tag=None, ind1=None, ind2=None, subfields=None, record_type=None):
-        self.record_type = record_type
         self.tag = tag
         self.ind1 = ind1 or ' '
         self.ind2 = ind2 or ' '
