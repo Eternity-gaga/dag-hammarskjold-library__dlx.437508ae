@@ -153,7 +153,9 @@ def run():
         )
         tags = filter(lambda x: re.match('\d{3}', x), list(result)[0]['keys'])
     
-        for tag in sorted(tags):
+        for i, tag in enumerate(sorted(tags)):
+            if i % 2 == 0:
+                continue
             print(tag + ' ', flush=True, end='')
             index_col = DB.handle[f'_index_{tag}']
         
