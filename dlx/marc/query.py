@@ -687,7 +687,9 @@ class Condition(object):
                 raise Exception('Invalid modifier')
                 
 class BibCondition(Condition):
+
     def __init__(self, *args, **kwargs):
+        """A Condition specifically for bibliographic records"""
         kwargs['record_type'] = 'bib'
         super().__init__(*args, **kwargs)
 
