@@ -825,15 +825,33 @@ class Marc(object):
         data['created_user'] = self.created_user
 
         def auth_validate():
-            for i, field in enumerate(filter(lambda x: isinstance(x, Datafield), self.fields)):
+            """Validates authority-controlled fields in the record.
+    
+            Raises
+            ------
+            InvalidAuthXref
+                If an xref points to a non-existent authority record
+            InvalidAuthValue 
+                If a value doesn't match any authority record
+            AmbiguousAuthValue
+                If a value matches multiple authority records
+            InvalidAuthField
+                If a field is marked as authority-controlled but shouldn't be
+            """
+            for field in self.datafields:
                 for subfield in field.subfields:
-                    # auth control
                     if Config.is_authority_controlled(self.record_type, field.tag, subfield.code):
-                        if not hasattr(subfield, 'xref'):
-                           raise InvalidAuthField(self.record_type, field.tag, subfield.code) 
-
-                        if not Auth.lookup(subfield.xref, subfield.code):
-                            raise InvalidAuthXref(self.record_type, field.tag, subfield.code, subfield.xref)
+                        if hasattr(subfield, 'xref'):
+                            # Validate xref exists
+                            if not Auth.lookup(subfield.xref, subfield.code):
+                                raise InvalidAuthXref(self.record_type, field.tag, subfield.code, subfield.xref)
+                        else:
+                            # Validate value matches exactly one authority
+                            xrefs = Auth.xlookup(field.tag, subfield.code, subfield.value, record_type=self.record_type)
+                            if not xrefs:
+                                raise InvalidAuthValue(self.record_type, field.tag, subfield.code, subfield.value)
+                            if len(xrefs) > 1:
+                                raise AmbiguousAuthValue(self.record_type, field.tag, subfield.code, subfield.value)
 
         if auth_check: auth_validate()
 
