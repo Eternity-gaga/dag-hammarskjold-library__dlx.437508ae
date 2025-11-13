@@ -1147,17 +1147,16 @@ class Marc(object):
                 for field, values in self.logical_fields().items():
                     if field == '_record_type': 
                         continue
-                    
+            
                     updates = []
 
                     for val in values:
-                        count = 0
 
                         if field in Config.bib_logical_fields:
                             count += len(list(DB.bibs.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-                        
+                
                         if field in Config.auth_logical_fields:
-                            count += len(list(DB.auths.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
+                            pass
 
                         if count in [0, 1]:
                             # this record is the only instance of the value
