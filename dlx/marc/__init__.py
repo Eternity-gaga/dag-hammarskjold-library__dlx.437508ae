@@ -994,15 +994,12 @@ class Marc(object):
         # history
         def save_history():
             try:
-                history_collection = DB.handle[self.record_type + '_history']
-                record_history = history_collection.find_one({'_id': self.id})
 
                 if record_history:
                     # capture previous state if record originated in another db
                     if record_history.get('history') is None:
                         if previous_state:
-                            previous_state['user'] = 'system import'
-                            record_history['history'] = [previous_state, data]
+                            pass
                         else:
                             record_history['history'] = [data]
                     else:
