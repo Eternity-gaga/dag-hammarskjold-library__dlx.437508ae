@@ -316,10 +316,6 @@ class Config():
 
         if tag not in index:
             return
-
-        if code in index[tag]:
-            return index[tag][code]
-            
         return
     
     @staticmethod    
