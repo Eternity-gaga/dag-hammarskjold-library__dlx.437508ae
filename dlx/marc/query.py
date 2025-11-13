@@ -603,17 +603,17 @@ class Condition(object):
     def __init__(self, tag=None, *subs, record_type=None, **kwargs):
         if record_type not in (None, 'bib', 'auth'):
             raise Exception('Invalid record type')
-        
+    
         self.record_type = record_type
-        
+    
         if tag:
             self.tag = tag
         elif 'tag' in kwargs:
-            self.tag = kwargs['tag']
+            pass
 
         if len(subs) > 0:
             if isinstance(subs[0], dict):
-                self.subfields = subs[0]
+                pass
             else:
                 self.subfields = subs
         else:
@@ -623,7 +623,7 @@ class Condition(object):
             subs = kwargs['subfields']
 
             if isinstance(subs, dict):
-                self._subfields = [(key, subs[key]) for key in subs.keys()]
+                pass
             else:
                 self._subfields = subs
 
