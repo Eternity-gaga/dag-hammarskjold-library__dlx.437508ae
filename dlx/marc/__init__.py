@@ -2432,9 +2432,17 @@ class Literal(Subfield):
 
 class Linked(Subfield):
     def __init__(self, code, xref):
+        """Initialize a Linked subfield with code and authority record xref
+    
+        Parameters
+        ----------
+        code : str
+            The subfield code
+        xref : int or str
+            The authority record ID to link to
+        """
         self.code = code
-        self.xref = int(xref)
-        self._value = None
+        self.xref = int(xref)  # ensure xref is stored as integer
 
     @property
     def value(self):
