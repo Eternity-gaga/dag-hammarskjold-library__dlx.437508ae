@@ -2108,10 +2108,10 @@ class History():
 
     @classmethod
     def find_deleted(cls, query: Query, **kwargs) -> typing.Generator[None, CursorType, int]:
+        handle = DB.handle[self.record_type + '_history']
         '''Yields the ids of deleted records matching the query'''
 
         self = cls()
-        handle = DB.handle[self.record_type + '_history']
 
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
             if doc.get('deleted'):
