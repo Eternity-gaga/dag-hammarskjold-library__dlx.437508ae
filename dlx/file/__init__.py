@@ -85,27 +85,44 @@ class File(object):
         )
 
     @classmethod
-    def import_from_url(cls, url, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
-        hasher = hashlib.md5()
-        fh = TemporaryFile('wb+')
-        response = requests.get(url, stream=True)
+    def import_from_url(cls, url, *, identifiers, languages, mimetype, source,
+        filename=None, overwrite=False, user=None):
+        """Import a file from a URL. The file is downloaded and then processed like a local file.
+    
+        Parameters
+        ----------
+        url : str
+            The URL to download the file from
+        Other parameters are the same as import_from_handle
+    
+        Returns
+        -------
+        The File object if successful
+    
+        Raises
+        ------
+        All exceptions from import_from_handle plus requests exceptions
+        """
+        try:
+            response = requests.get(url, stream=True)
+            response.raise_for_status()
         
-        if response.status_code == 200:
-            for chunk in response.iter_content(8192):
-                fh.write(chunk)
-                
-            fh.seek(0)
+            # Use filename from URL if not provided
+            if filename is None:
+                filename = os.path.basename(url)
             
-        return cls.import_from_handle(
-            fh, 
-            filename=filename, 
-            identifiers=identifiers, 
-            languages=languages, 
-            mimetype=mimetype, 
-            source=source,
-            overwrite=overwrite,
-            user=None
-        )
+            return cls.import_from_handle(
+                BytesIO(response.content),
+                filename=filename,
+                identifiers=identifiers,
+                languages=languages,
+                mimetype=mimetype,
+                source=source,
+                overwrite=overwrite,
+                user=user
+            )
+        except requests.exceptions.RequestException as e:
+            raise Exception(f"Failed to download file from URL: {str(e)}")
         
     @classmethod
     def import_from_binary(cls, data, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
