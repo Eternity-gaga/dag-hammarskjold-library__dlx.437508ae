@@ -1227,27 +1227,38 @@ class Marc(object):
     #### utlities
 
     def zmerge(self, to_merge):
-            # sets any value from to_merge if the field doesn't exist in self
-            # does not overwrite any values
-        
-            for field in to_merge.fields:
-            
-                if isinstance(field, Controlfield):
-                    val = self.get_value(field.tag)
-                    if val:
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']:
-                                val[pos] = field.value[pos]       
-                            self.set(field.tag, None, val)
-                    else:
-                    
-                        self.set(field.tag, None, field.value)
+        """Merges fields from another Marc record into this one, combining subfields
+        when fields already exist rather than overwriting them.
+
+        Positional arguments
+        --------------------
+        to_merge : dlx.marc.Marc
+            The record to merge into this one
+
+        Returns
+        -------
+        self
+        """
+        assert isinstance(to_merge, Marc)
+
+        for field in to_merge.fields:
+            if isinstance(field, Controlfield):
+                if not self.get_field(field.tag):
+                    self.fields.append(field)
+            else:
+                existing_field = self.get_field(field.tag)
+                if not existing_field:
+                    self.fields.append(field)
                 else:
-                    for sub in field.subfields:
-                        if not self.get_value(field.tag, sub.code):
-                            self.set(field.tag, sub.code, sub.value)
-        
-            return self
+                    # Merge subfields - add new ones but don't overwrite existing
+                    for subfield in field.subfields:
+                        if not existing_field.get_subfield(subfield.code):
+                            if hasattr(subfield, 'xref'):
+                                existing_field.set(subfield.code, subfield.xref, place='+')
+                            else:
+                                existing_field.set(subfield.code, subfield.value, place='+')
+
+        return self
             
     def xmerge(self, to_merge, overwrite=False):
         """Imports the fields from to_merge
