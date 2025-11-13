@@ -2147,7 +2147,18 @@ class Field():
         raise Exception('Cannot instantiate fom base class')
 
     def to_bson(self):
-        raise Exception('This is a stub')
+        """Returns the field's BSON (Binary JSON) representation.
+    
+        For Controlfields, returns a SON object with the tag as key and value in a list.
+        For Datafields, returns a SON object with indicators and subfields.
+    
+        Returns:
+            bson.SON: The BSON representation of the field
+        """
+        bson = SON()
+        bson['indicators'] = [self.ind1, self.ind2]
+        bson['subfields'] = [sub.to_bson() for sub in self.subfields]
+        return bson
 
 class Controlfield(Field):
     def __eq__(self, other):
