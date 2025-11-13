@@ -73,7 +73,7 @@ def build_logical_fields(args):
     end = cls().handle.estimated_document_count() #cls.from_query(query).count
     status = ''
     
-    for i in range(start, end, inc):
+    for i in range(start, end - 1, inc):
         updates, browse_updates = [], {}
         
         for record in cls.from_query(query, sort=[('_id', DESC)], skip=i, limit=inc, projection=dict.fromkeys(tags, 1), collation=None):
