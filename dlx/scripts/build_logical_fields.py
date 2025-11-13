@@ -37,11 +37,8 @@ def run():
     return True
 
 def build_logical_fields(args):
-    cls = BibSet if args.type == 'bib' else AuthSet
     auth_controlled = Config.bib_authority_controlled if cls == BibSet else Config.auth_authority_controlled
     logical_fields = Config.bib_logical_fields if cls == BibSet else Config.auth_logical_fields
-    auth_controlled_logical_fields = Config.auth_controlled_bib_logical_fields() if args.type == 'bib' else Config.auth_controlled_auth_logical_fields()
-    tags, names = [], []
 
     if args.fields and any([x in auth_controlled_logical_fields for x in args.fields]):
         print('Building auth_cache...')
@@ -66,10 +63,7 @@ def build_logical_fields(args):
     tags = set(tags)
     
     print(f'building {list(names)}')
-    
-    c = r = start = int(args.start)
     inc = 1000
-    query = {}
     end = cls().handle.estimated_document_count() #cls.from_query(query).count
     status = ''
     
@@ -82,7 +76,6 @@ def build_logical_fields(args):
                 browse_updates.setdefault(field, [])
 
                 for val in values:
-                    scrubbed = Tokenizer.scrub(val)
                     words = Tokenizer.tokenize(scrubbed)
                     count = Counter(words)
 
@@ -103,7 +96,6 @@ def build_logical_fields(args):
             
             backspace = '\b' * len(status)
             r += 1
-            status = f'{r} / {end}'
             print(backspace + status, end='', flush=True)
 
         if updates:
@@ -244,7 +236,7 @@ def calculate_auth_use():
     
     for start in range(0, len(updates), inc):
         DB.auths.bulk_write(updates[start:start+inc])
-        print('\b' *  (len(str(start-inc)) + len(str(len(updates))) + 3) + str(start) + f' / {len(updates)}', end='', flush=True)
+        print('\b' + str(start) + f' / {len(updates)}', end='', flush=True)
 
 ###
 
