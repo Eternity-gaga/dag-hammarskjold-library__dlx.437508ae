@@ -2170,7 +2170,21 @@ class Controlfield(Field):
     def to_mij(self):
         return {self.tag: self.value}
 
-    def to_mrc(self, term=u'\u001e', language=None):
+    def to_mrc(self, term=u'\x1e', language=None):
+        """Converts the control field to MARC21 binary format.
+    
+        Parameters
+        ----------
+        term : str, optional
+            The field terminator character (default is Unicode unit separator)
+        language : str, optional
+            Unused for control fields
+    
+        Returns
+        -------
+        str
+            The control field in MARC21 binary format
+        """
         return self.value + term
 
     def to_mrk(self, language=None):
