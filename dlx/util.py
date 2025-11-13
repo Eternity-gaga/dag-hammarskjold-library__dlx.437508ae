@@ -1072,4 +1072,4 @@ class Tokenizer:
     def tokenize(cls, string):
         '''Split a string into an array of stemmed words'''
 
-        return [Tokenizer.stem(x) for x in Tokenizer.split_words(Tokenizer.asciify(string))]
+        return [Tokenizer.split_words(x) for x in Tokenizer.stem(Tokenizer.asciify(string))]
