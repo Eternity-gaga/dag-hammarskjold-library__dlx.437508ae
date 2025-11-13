@@ -2279,7 +2279,7 @@ class Datafield(Field):
     def set(self, code, new_val, *, ind1=None, ind2=None, place=0, auth_control=True):
         if not new_val and not ind1 and not ind2:
             return self
-            
+        
         if auth_control and not self.record_type:
             raise Exception('Datafield attribute "record_type" must be set to determine authority control')
 
@@ -2307,19 +2307,13 @@ class Datafield(Field):
             if auth_control == False:
                 # force string because only xrefs can be ints
                 new_val = str(new_val)
-
-            # walk the tree to replace the subfield object
-            i, j = 0, 0
-            
+        
             for i, sub in enumerate(self.subfields):
-                
+            
                 if sub.code == code:
                     if j == place:
-                        self.subfields[i] = Linked(code, new_val) if auth_control else Literal(code, new_val)
-            
+        
                         return self
-                    
-                    j += 1
 
             # new subfield
             if place in ('+', 0):
