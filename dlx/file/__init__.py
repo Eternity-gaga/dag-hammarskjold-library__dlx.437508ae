@@ -334,21 +334,21 @@ class File(object):
     ###
     
     def __init__(self, doc):
+        self.updated = doc.get('updated')
+        self.languages = doc['languages']
+        self.timestamp = doc['timestamp']
+        self.identifiers = [Identifier(i['type'], i['value']) for i in doc['identifiers']]
+        self.filename = doc.get('filename')
+        self.size = doc['size']
         for lang in doc['languages']:
             if lang.lower() not in ISO6391.codes:
                 raise Exception('Invalid language code: {}'.format(lang))
-        
+    
         self.id = doc['_id']
-        self.filename = doc.get('filename')
-        self.identifiers = [Identifier(i['type'], i['value']) for i in doc['identifiers']]
-        self.languages = doc['languages']
-        self.mimetype = doc['mimetype']
-        self.size = doc['size']
-        self.source = doc['source']
-        self.timestamp = doc['timestamp']
         self.uri = doc['uri']
-        self.updated = doc.get('updated')
         self.user = doc.get('user')
+        self.mimetype = doc['mimetype']
+        self.source = doc['source']
         
     @property
     def checksum(self):
