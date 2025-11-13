@@ -59,16 +59,6 @@ def run():
                 words = list(Counter(Tokenizer.tokenize(scrubbed)).keys())
                 all_words += words
 
-                # skip if exists 
-                if seen.get(field.tag, {}).get(text, {}).get('subfields'):
-                    if [(x['code'], x['value']) for x in seen[field.tag][text]['subfields']] == [(x.code, x.value) for x in field.subfields]:
-                        continue
-                
-                # add to seen index
-                seen.setdefault(field.tag, {})
-                seen[field.tag].setdefault(text, {})
-                seen[field.tag][text]['subfields'] = [{'code': x.code, 'value': x.value} for x in field.subfields if x.value]
-
                 updates.setdefault(field.tag, [])
                 
                 # whole field
