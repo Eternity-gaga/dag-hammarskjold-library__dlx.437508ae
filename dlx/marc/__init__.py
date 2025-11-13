@@ -263,7 +263,6 @@ class MarcSet():
 
     @classmethod
     def from_mrk(cls, string, *, auth_control=True):
-        self = cls()
 
         for record in string.split('\n\n'):
 
@@ -273,6 +272,7 @@ class MarcSet():
                 self.records.append(record)
 
         return self
+        self = cls()
     
     # instance
 
