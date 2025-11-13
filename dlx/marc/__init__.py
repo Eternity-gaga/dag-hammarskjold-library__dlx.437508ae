@@ -856,15 +856,6 @@ class Marc(object):
                     all_text.append(scrubbed)
 
                     if threaded:
-                        updates = [
-                            UpdateOne(
-                                {'_id': text},
-                                {'$addToSet': {'subfields': {'code': subfield.code, 'value': subfield.value}}},
-                                upsert=True
-                            ) for subfield in field.subfields if subfield.value
-                        ]
-
-                        words = Tokenizer.tokenize(text)
                         count = Counter(words)
 
                         updates.append(
