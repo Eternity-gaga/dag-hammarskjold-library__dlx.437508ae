@@ -59,19 +59,9 @@ class Table():
                 rowx += 1
                 
     def set(self, rowx, field_name, value):
-        self.index.setdefault(rowx, {})
-        self.index[rowx].setdefault(field_name, {})
-
-        if existing := self.index[rowx].get(field_name):
-            # if this is a repeated field, append the next value into this cell
-            self.index[rowx][field_name] += f'||{value}'
-        else:
+        """TODO: Implement this function"""
+        if rowx in self.index and field_name in self.header:
             self.index[rowx][field_name] = value
-
-        if field_name not in self.header:
-            self.header.append(field_name)
-
-        return self 
         
     def get(self,rowx,field_name):
         return self.index[rowx][field_name]
