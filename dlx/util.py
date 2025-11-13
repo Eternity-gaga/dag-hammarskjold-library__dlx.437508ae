@@ -66,12 +66,12 @@ class Table():
             # if this is a repeated field, append the next value into this cell
             self.index[rowx][field_name] += f'||{value}'
         else:
-            self.index[rowx][field_name] = value
+            pass
 
         if field_name not in self.header:
             self.header.append(field_name)
 
-        return self 
+        return self
         
     def get(self,rowx,field_name):
         return self.index[rowx][field_name]
