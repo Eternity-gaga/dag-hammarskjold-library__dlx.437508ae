@@ -747,13 +747,55 @@ class Text():
         return data
 
     def atlas_compile(self):
-        return {
-            "$search": {
-                "index": "default",
-                "text": {
-                    "path": {"wildcard": "*"},
-                    "query": self.string
+        """Compiles text search for MongoDB Atlas search syntax"""
+        # Capture quoted phrases
+        quoted = re.findall(r'"(.+?)"', self.string)
+        # Capture negated terms (starting with -)
+        negated = [x[1] for x in re.findall(r'(^|\s)(\-\w+)', self.string)]
+    
+        # Build the compound search query
+        compound = {
+            'compound': {
+                'must': [],
+                'mustNot': []
+            }
+        }
+    
+        # Handle regular search terms (not quoted or negated)
+        terms = re.sub(r'".+?"', '', self.string)  # Remove quoted phrases
+        terms = re.sub(r'\s+-\w+', '', terms)      # Remove negated terms
+        terms = terms.strip()
+    
+        if terms:
+            compound['compound']['must'].append({
+                'text': {
+                    'query': terms,
+                    'path': {'wildcard': '*'}
                 }
+            })
+    
+        # Handle quoted phrases
+        for phrase in quoted:
+            compound['compound']['must'].append({
+                'phrase': {
+                    'query': phrase,
+                    'path': {'wildcard': '*'}
+                }
+            })
+    
+        # Handle negated terms
+        for term in negated:
+            compound['compound']['mustNot'].append({
+                'text': {
+                    'query': term,
+                    'path': {'wildcard': '*'}
+                }
+            })
+    
+        return {
+            '$search': {
+                'index': 'default',  # Assuming default Atlas search index
+                'compound': compound['compound']
             }
         }
 
