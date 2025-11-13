@@ -1010,7 +1010,6 @@ class AsciiMap:
         return {key: AsciiMap.data[key] for key in filter(lambda x: len(x) > 1, AsciiMap.data.keys())}
 
 class SynonymMap():
-    # todo
     data = [
         ['car', 'automobile']
     ]
