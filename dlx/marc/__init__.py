@@ -2232,7 +2232,14 @@ class Datafield(Field):
 
     @property
     def indicators(self):
-        return [self.ind1, self.ind2]
+        """Returns the indicators of the datafield as a tuple.
+    
+        Returns
+        -------
+        tuple
+            A tuple containing (ind1, ind2)
+        """
+        return (self.ind1, self.ind2)
 
     def get_value(self, code, *, place=0):
         sub = self.get_subfield(code, place=place)
