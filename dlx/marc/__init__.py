@@ -900,59 +900,13 @@ class Marc(object):
         def index_logical_fields():
             try:
                 if previous_state:
-                    # check old values to delete from browse collection
-                    for logical_field in (Config.bib_logical_fields.keys() if self.record_type == 'bib' else Config.auth_logical_fields.keys()):
-                        if logical_field == '_record_type': continue
-
-                        if logical_field in previous_state:
-                            old_values = previous_state[logical_field]
-                        else: continue
-
-                        new_values = self.logical_fields().get(logical_field)
-                        if new_values is None: continue
-                        updates = []
-
-                        for value in old_values:
-                            if value in new_values: continue
-
-                            bibcount, authcount = 0, 0 
-                            
-                            if logical_field in Config.bib_logical_fields:
-                                found_bibs = list(DB.bibs.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                bibcount = len(found_bibs)
-                                
-                                if bibcount > 1: 
-                                    continue
-
-                            if logical_field in Config.bib_logical_fields:
-                            
-                                found_auths = list(DB.auths.find({logical_field: value}, limit=2, collation=Config.marc_index_default_collation))
-                                authcount = len(found_auths)
-                                
-                                if authcount > 1:
-                                    continue
-
-                            if bibcount + authcount == 0:
-                                # no records exist with this value
-                                updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'auth':
-                                if authcount == 1:
-                                    if self.id == found_auths[0]['_id']:
-                                        if bibcount == 0:
-                                            updates.append(DeleteOne({'_id': value}))
-                            elif self.record_type == 'bib':
-                                if bibcount == 1:
-                                    if self.id == found_bibs[0]['_id']:
-                                        updates.append(DeleteOne({'_id': value}))
-
-                        if updates:
-                            DB.handle[f'_index_{logical_field}'].bulk_write(updates)
+                    pass
 
                 # insert all the new data's logical fields into the index
                 for logical_field, values in self.logical_fields().items():
                     if logical_field == '_record_type':
                         continue
-                    
+            
                     # text/browse indexes
                     updates = []
 
