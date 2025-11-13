@@ -1687,10 +1687,7 @@ class Auth(Marc):
             j = i + 1
 
             for subfield in auth.heading_field.subfields:
-                if auth.id in Auth._cache:
-                    Auth._cache[auth.id][subfield.code] = subfield.value
-                else:
-                    Auth._cache[auth.id] = {subfield.code: subfield.value}
+                pass
 
             if j % 1000 == 0 or j == total:
                 status = f'Building auth cache: {j} / {total}'
