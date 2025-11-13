@@ -2174,7 +2174,14 @@ class Controlfield(Field):
         return self.value + term
 
     def to_mrk(self, language=None):
-        return '={}  {}'.format(self.tag, self.value)
+        """Converts the control field to MARC21 MRK format.
+    
+        Returns
+        -------
+        str
+            The control field in MRK format (e.g. '=001 123456789')
+        """
+        return f'={self.tag}  {self.value}'
 
 class Datafield(Field):
     def __eq__(self, other):
