@@ -112,8 +112,8 @@ class File(object):
         return cls.import_from_handle(
             BytesIO(data), 
             filename=filename, 
-            identifiers=identifiers, 
             languages=languages, 
+            identifiers=identifiers, 
             mimetype=mimetype, 
             source=source,
             overwrite=overwrite,
