@@ -72,7 +72,7 @@ class File(object):
     @classmethod    
     def import_from_path(cls, path, *, identifiers, languages, mimetype, source, filename=None, overwrite=False, user=None):
         fh = open(path, 'rb')
-        
+    
         return cls.import_from_handle(
             fh, 
             filename=filename, 
