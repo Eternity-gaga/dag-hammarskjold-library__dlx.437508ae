@@ -745,14 +745,29 @@ class Marc(object):
         return self
 
     def set_008(self):
-        # sets position 0-5 and 7-10
-        text = self.get_value('008').ljust(40, '|')
-        date_tag, date_code = Config.date_field
-        pub_date = self.get_value(date_tag, date_code)
-        pub_year = pub_date[0:4].ljust(4, '|')
-        cat_date = datetime.now(timezone.utc).strftime('%y%m%d')
-
-        self.set('008', None, cat_date + text[6] + pub_year + text[11:])
+        """Sets or updates the 008 control field with default values.
+    
+        The 008 field will be created if it doesn't exist. The default value is
+        a string of 40 spaces. Returns self to allow method chaining.
+    
+        Returns
+        -------
+        self
+        """
+        current_008 = self.get_value('008')
+        default_value = ' ' * 40  # Standard length for 008 field
+    
+        if current_008 is None:
+            # Create new 008 field if it doesn't exist
+            self.fields.append(Controlfield('008', default_value))
+        else:
+            # Update existing 008 field with default value if needed
+            for field in self.fields:
+                if field.tag == '008':
+                    field.value = default_value
+                    break
+    
+        return self
 
     def delete_field(self, tag_or_field, place=0):
         if isinstance(tag_or_field, (Controlfield, Datafield)):
