@@ -602,37 +602,43 @@ class Marc(object):
 
         return list(filter(None, values))
 
-    def get_value(self, tag: str, code: str = None, *, address: list = None, language: str = None) -> str:
-        '''Returns a single value from a tag and subfield code combo. If an
+    def get_value(self, tag: str, code: str=None, *, address: list=None,
+        language: str=None) ->str:
+        """Returns a single value from a tag and subfield code combo. If an
         address is given, the value at that address is returned. If no address
         is given, the value of first instance of the tag and subfield in the
         record is returned.
-        '''
+        """
+        field_place = 0
+        subfield_place = 0
+    
+        if address:
+            if len(address) > 0:
+                field_place = address[0]
+                if len(address) > 1:
+                    subfield_place = address[1]
+
+        field = self.get_field(tag, place=field_place)
+    
+        if not field:
+            return None
         
         if tag[:2] == '00':
-            if field := self.get_field(tag, place=0 if address is None else address[0]):
-                return field.value
-        else:
-            subfield = None
-
-            if address:
-                if len(address) != 2:
-                    raise Exception('Keyword agrgument "address" must be an iterable containing two ints')
-                else:
-                    if field := self.get_field(tag, place=address[0]):
-                        subfield = field.get_subfield(code, place=address[1])
-            else:
-                # get first instance of the subfield code  
-                for field in self.get_fields(tag):
-                    subfield = field.get_subfield(code)
-
-            if subfield:
-                if language:
-                    return subfield.translated(language)
-                else:
-                    return subfield.value
-
-        return ''
+            return field.value
+        
+        if not code:
+            return None
+        
+        subfield = field.get_subfield(code, place=subfield_place)
+    
+        if not subfield:
+            return None
+        
+        if language and Config.linked_language_source_tag(self.record_type, tag, code, language):
+            if hasattr(subfield, 'translated'):
+                return subfield.translated(language)
+            
+        return subfield.value
 
     def get_tags(self):
         return sorted(set([x.tag for x in self.get_fields()]))
