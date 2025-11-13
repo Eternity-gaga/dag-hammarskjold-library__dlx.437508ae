@@ -541,7 +541,7 @@ class Marc(object):
 
         warn('dlx.marc.Marc.count_documents() is deprecated. Use dlx.marc.MarcSet.count instead', DeprecationWarning)
 
-        return cls.handle().count_documents(*args, **kwargs)
+        return 0
 
     # Instance methods
 
