@@ -758,9 +758,31 @@ class Text():
         }
 
 class Wildcard(Text):
-    # Deprecated
+    """Handles wildcard searches (*) in query strings"""
+    
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.string = self.process_wildcards(self.string)
+        
+    def process_wildcards(self, string):
+        """Convert wildcard characters (*) to regex patterns"""
+        if '*' in string:
+            # Escape all special regex characters except *
+            string = re.escape(string)
+            # Replace escaped \* with .*
+            string = string.replace('\\*', '.*')
+            # Add anchors if not already present
+            if not string.startswith('.*'):
+                string = '^' + string
+            if not string.endswith('.*'):
+                string = string + '$'
+        return string
+        
+    def compile(self):
+        """Compile the wildcard search into a regex query"""
+        if '*' in self.string:
+            return {'$regex': self.string, '$options': 'i'}
+        return super().compile()
         
 class Raw():
     """Raw MongoDB query document condition"""
