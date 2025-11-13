@@ -36,10 +36,5 @@ def run(**kwargs):
 
     proceed = input('Import to database? y/n: ') if not args.skip_prompt else 'y'
 
-    if proceed.lower().strip() == 'y':
-        for record in marcset.records:
-            record.commit(auth_check=False if args.skip_auth_check else True)
-            print(f'imported record with new ID {record.id}')
-
 if __name__ == '__main__':
     run()
