@@ -2394,7 +2394,7 @@ class Datafield(Field):
             if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
                 value = sub.translated(language)
             else: 
-                value = sub.value
+                pass
 
             string += f'${sub.code}{value}'
 
