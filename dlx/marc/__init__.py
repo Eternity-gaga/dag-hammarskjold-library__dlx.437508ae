@@ -2431,31 +2431,68 @@ class Literal(Subfield):
         return {'code': self.code, 'value': self.value}
 
 class Linked(Subfield):
+
     def __init__(self, code, xref):
+        """Represents a subfield that is linked to an authority record.
+        
+        Parameters
+        ----------
+        code : str
+            The subfield code
+        xref : int
+            The ID of the linked authority record
+        """
         self.code = code
-        self.xref = int(xref)
-        self._value = None
+        self.xref = int(xref) if xref else None
 
     @property
     def value(self):
-        value = Auth.lookup(self.xref, self.code)
+        """Returns the value from the linked authority record for this subfield code.
         
-        if not value:
-            warn(f'Linked authority {self.xref} not found')
-            
-        return value
+        Returns
+        -------
+        str
+            The value from the authority record, or empty string if not found
+        """
+        return Auth.lookup(self.xref, self.code) if self.xref else ''
 
     def translated(self, language):
-        return Auth.lookup(self.xref, self.code, language)
+        """Returns the translated value from the linked authority record for this subfield code.
+        
+        Parameters
+        ----------
+        language : str
+            The language code to get the translation for
+            
+        Returns
+        -------
+        str
+            The translated value from the authority record, or empty string if not found
+        """
+        return Auth.lookup(self.xref, self.code, language) if self.xref else ''
 
     def to_bson(self):
+        """Serializes the subfield to BSON format.
+        
+        Returns
+        -------
+        bson.SON
+            Contains the code and xref
+        """
         b = SON()
         b['code'], b['xref'] = self.code, self.xref
 
         return b
 
     def to_dict(self):
-        return {'code': self.code, 'value': self.value, 'xref': self.xref}
+        """Serializes the subfield to a dict.
+        
+        Returns
+        -------
+        dict
+            Contains the code and xref
+        """
+        return {'code': self.code, 'xref': self.xref}
 
 ### Matcher classes
 # deprecated
