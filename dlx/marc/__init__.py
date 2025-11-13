@@ -2065,29 +2065,44 @@ class Diff():
     """
 
     def __init__(self, a: Marc, b: Marc):
-        assert all([isinstance(x, Marc) for x in (a, b)])
-        self.records = (a, b)
-
-        # fields unique to record a
-        self.a = list(filter(lambda x: x not in b.fields, a.fields))
-        
-        # fields unique to record b
-        self.b = list(filter(lambda x: x not in a.fields, b.fields))
-        
-        # fields common to both records
-        self.c = list(filter(lambda x: x in b.fields, a.fields))
-        
-        # field orders are different
-        self.d = [x for x in self.c if self.records[0].get_fields(x.tag).index(x) != self.records[1].get_fields(x.tag).index(x)]
-
-        # fields that are duplicated a different number of times 
-        a_fields = Counter([x.to_mrk() for x in a.fields])
-        b_fields = Counter([x.to_mrk() for x in b.fields])
-
-        self.e = [field for field in self.c if a_fields[field.to_mrk()] != b_fields[field.to_mrk()]]
-
-        # boolean record equality check
-        self.different = True if self.a or self.b or self.d or self.e else False
+        """Initialize a comparison between two Marc records.
+    
+        Parameters
+        ----------
+        a : Marc
+            The first record to compare
+        b : Marc
+            The second record to compare
+        """
+        self.records = [a, b]
+        self.a = []
+        self.b = []
+        self.c = []
+        self.d = []
+        self.e = []
+    
+        # Get all fields from both records
+        a_fields = a.get_fields()
+        b_fields = b.get_fields()
+    
+        # Find fields unique to each record
+        for field in a_fields:
+            if not any(field == f for f in b_fields):
+                self.a.append(field)
+            
+        for field in b_fields:
+            if not any(field == f for f in a_fields):
+                self.b.append(field)
+    
+        # Find common fields
+        for a_field in a_fields:
+            for b_field in b_fields:
+                if a_field == b_field:
+                    self.c.append(a_field)
+                    break
+    
+        # Set comparison flags
+        self.different = len(self.a) > 0 or len(self.b) > 0
         self.same = not self.different
 
 class History():
