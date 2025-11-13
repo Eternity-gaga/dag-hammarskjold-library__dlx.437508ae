@@ -1560,9 +1560,29 @@ class Marc(object):
     
     @classmethod
     def from_csv(cls, string: str, auth_control=False, delete_subfield_zero=True):
-        rows = [row for row in csv.reader(string.split('\n'))]
-
-        return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
+        """Parse a CSV string into a Marc record.
+    
+        Parameters
+        ----------
+        string : str
+            The CSV string to parse
+        auth_control : bool, optional
+            Whether to enforce authority control (default False)
+        delete_subfield_zero : bool, optional
+            Whether to delete subfield $0 (default True)
+        
+        Returns
+        -------
+        Marc
+            The parsed Marc record
+        """
+        lines = [line.split(',') for line in string.split('\n') if line.strip()]
+        if len(lines) < 2:
+            raise Exception('CSV must contain at least a header line and a data line')
+    
+        return cls.from_table([lines[0], lines[1]], 
+                             auth_control=auth_control, 
+                             delete_subfield_zero=delete_subfield_zero)
 
     @classmethod
     def from_xml_raw(cls, root: ElementTree.Element, *, auth_control=True, delete_subfield_zero=True):
