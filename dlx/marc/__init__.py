@@ -2151,9 +2151,7 @@ class Field():
 
 class Controlfield(Field):
     def __eq__(self, other):
-        if not isinstance(other, Controlfield):
-            return False
-        
+    
         if self.tag != other.tag:
             return False
 
