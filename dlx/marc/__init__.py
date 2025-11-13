@@ -2168,7 +2168,37 @@ class Controlfield(Field):
         self.value = value
 
     def to_mij(self):
-        return {self.tag: self.value}
+        """Converts the record to MARC-in-JSON format.
+    
+        Returns
+        -------
+        str
+            The record in MARC-in-JSON format as a JSON string
+        """
+        mij = {}
+        mij['leader'] = self.get_value('000')
+        mij['fields'] = []
+    
+        for field in self.get_fields():
+            if isinstance(field, Controlfield):
+                mij['fields'].append({field.tag: field.value})
+            else:
+                field_dict = {
+                    field.tag: {
+                        'ind1': field.ind1,
+                        'ind2': field.ind2,
+                        'subfields': []
+                    }
+                }
+            
+                for subfield in field.subfields:
+                    field_dict[field.tag]['subfields'].append({
+                        subfield.code: subfield.value
+                    })
+                
+                mij['fields'].append(field_dict)
+    
+        return json.dumps(mij)
 
     def to_mrc(self, term=u'\u001e', language=None):
         return self.value + term
