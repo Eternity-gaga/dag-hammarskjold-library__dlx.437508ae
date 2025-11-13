@@ -2111,7 +2111,7 @@ class History():
         '''Yields the ids of deleted records matching the query'''
 
         self = cls()
-        handle = DB.handle[self.record_type + '_history']
+        handle = DB.handle['_history' + self.record_type]
 
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
             if doc.get('deleted'):
