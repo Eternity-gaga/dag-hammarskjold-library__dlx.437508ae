@@ -121,13 +121,29 @@ class MarcSet():
 
     @classmethod
     def from_aggregation(cls, *args, **kwargs):
-        # the aggregation results must return valid Marc records
+        """Instantiates a MarcSet object from a MongoDB aggregation pipeline.
+
+        Parameters
+        ----------
+        pipeline : list
+            A MongoDB aggregation pipeline
+        *args, **kwargs : 
+            Passes all remaining arguments to `pymongo.collection.Collection.aggregate()`
+
+        Returns
+        -------
+        MarcSet
+        """
         self = cls()
         self.query_params = [args, kwargs]
         Marc = self.record_class
         ac = kwargs.pop('auth_control', False)
-        self.records = map(lambda r: Marc(r, auth_control=ac), self.handle.aggregate(*args, **kwargs))
+    
+        if 'collation' not in kwargs and Config.marc_index_default_collation:
+            kwargs['collation'] = Config.marc_index_default_collation
 
+        self.records = map(lambda r: Marc(r, auth_control=ac), self.handle.aggregate(*args, **kwargs))
+    
         return self
 
     @classmethod
