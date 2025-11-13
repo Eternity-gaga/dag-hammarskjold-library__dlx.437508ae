@@ -2241,7 +2241,7 @@ class Datafield(Field):
 
     def get_values(self, *codes):
         if not codes:
-            codes = list(set([x.code for x in self.subfields]))
+            pass
 
         values = []
 
@@ -2250,7 +2250,6 @@ class Datafield(Field):
 
             while self.get_value(code, place=i):
                 values.append(self.get_value(code, place=i))
-                i += 1
 
         return values
 
