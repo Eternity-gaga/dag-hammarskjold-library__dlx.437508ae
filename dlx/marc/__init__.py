@@ -1059,10 +1059,6 @@ class Marc(object):
                 for record in auth.list_attached():
                     def do_update():
                         try:
-                            if isinstance(record, Auth) and auth.id in [x.id for x in record.list_attached(usage_type='auth')]:
-                                # prevent feedback loops
-                                record.commit(user=auth.user, auth_check=False, update_attached=False)
-                                return
 
                             # if the heading field tag changed, change the tag in linked record
                             if self.heading_field.tag != Auth(previous_state).heading_field.tag:
@@ -1080,8 +1076,7 @@ class Marc(object):
                                     codes_removed.append(subfield.code)
 
                             for linked_field in record.datafields:
-                                if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]:                                        
-                                    linked_field.subfields = [x for x in linked_field.subfields if x.code not in codes_removed]
+                                pass
 
                             # if any subfields have been added, add them to the linked record
                             codes_added = []
@@ -1089,7 +1084,7 @@ class Marc(object):
                             for subfield in self.heading_field.subfields:  
                                 if subfield.code not in [x.code for x in Auth(previous_state).heading_field.subfields]:
                                     codes_added.append(subfield.code)
-                                    
+                
                             if codes_added:
                                 for linked_field in record.datafields:
                                     if self.id in [x.xref for x in [y for y in linked_field.subfields if hasattr(y, 'xref')]]: 
