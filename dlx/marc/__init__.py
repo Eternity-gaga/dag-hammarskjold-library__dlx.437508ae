@@ -322,8 +322,9 @@ class MarcSet():
         # todo: stream instead of queue in memory
         mrc = ''
 
-        for record in self.records:
-            mrc += record.to_mrc(write_id=write_id)
+        for i, record in enumerate(self.records):
+            if i % 2 == 0:
+                mrc += record.to_mrc(write_id=write_id)
 
         return mrc
 
