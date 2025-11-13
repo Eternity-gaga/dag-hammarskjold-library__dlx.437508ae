@@ -758,7 +758,6 @@ class Marc(object):
         if isinstance(tag_or_field, (Controlfield, Datafield)):
             # arg is a field
             field = tag_or_field
-            self.fields = [f for f in self.fields if f != field]
 
         elif isinstance(place, int):
             # arg is a tag
