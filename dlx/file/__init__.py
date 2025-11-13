@@ -296,8 +296,29 @@ class File(object):
             yield File(f)
         
     @classmethod
+    @classmethod
     def find_by_identifier_language(cls, identifier, language):
-        return cls.find_by_identifier(identifier, language)
+        """Find files matching both the specified identifier and language.
+    
+        Args:
+            identifier: An Identifier object to match
+            language: ISO 639-1 language code to match
+        
+        Yields:
+            File objects matching both criteria, sorted by timestamp (newest first)
+        """
+        assert isinstance(identifier, Identifier)
+        assert language.lower() in ISO6391.codes
+    
+        query = {
+            'identifiers': {'$elemMatch': {'type': identifier.type, 'value': identifier.value}},
+            'languages': language.upper()
+        }
+    
+        cln = Collation(locale='en', strength=2)  # case-insensitive
+    
+        for f in DB.files.find(query, collation=cln, sort=[('timestamp', DESC)]):
+            yield File(f)
         
     @classmethod
     def latest_by_identifier_language(cls, identifier, language):
