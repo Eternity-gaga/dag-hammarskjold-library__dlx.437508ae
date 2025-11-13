@@ -1394,8 +1394,6 @@ class Marc(object):
         return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
 
     def to_str(self, *tags, language=None):
-        # non-standard format intended to be human readable
-        string = ''
 
         for field in self.get_fields(*tags):
             string += field.tag + '\n'
@@ -1412,6 +1410,8 @@ class Marc(object):
                     string += '   ' + sub.code + ': ' + val + '\n'
 
         return string
+        # non-standard format intended to be human readable
+        string = ''
 
     def to_xml_raw(self, *tags, language=None, xref_prefix='', write_id=True):
         record = copy.deepcopy(self) # so as not to alter the orginal object's underlying data
