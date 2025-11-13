@@ -19,7 +19,6 @@ parser.add_argument('--start', default=0)
 parser.add_argument('--fields', help='Only build these fields', nargs='+')
   
 def run():
-    args = parser.parse_args()
     
     if DB.database_name == 'testing':
         # DB is already connected to by the test suite
@@ -134,56 +133,9 @@ def build_auth_controlled_logical_fields(args):
             continue
         
         values, updates, browse_updates = {}, [], {}
-        
-        for tag, groups in tags.items():                
-            print(f'building: {field}, {tag}')
-            
-            codes = []
-            
-            for group in groups: codes += group
-
-            source_tag = Config.authority_source_tag('bib', tag, codes[0])
-            
-            if source_tag is None: continue
-
-            computed = DB.bibs.aggregate(
-                [ 
-                    {'$match': {f'{tag}.subfields': {'$elemMatch': {'xref': {'$exists': 1}, 'code': {'$in': codes}}}}},
-                    {'$project': {tag: 1}},
-                    {'$lookup': {'from': 'auths', 'localField': f'{tag}.subfields.xref', 'foreignField': '_id', 'as': 'matched'}},
-                    {'$project': {f'matched.{source_tag}': 1}},
-                    {'$unwind': '$matched'}
-                ]
-            )
-
-            for doc in computed:
-                rid = doc['_id']
-
-                # each doc represents one marc field
-                auth = Auth(doc['matched'])
-                value = ' '.join(auth.get_values(source_tag, *codes))
-                
-                values.setdefault(rid, {})
-                values[rid].setdefault(field, [])
-                values[rid][field].append(value)
    
         for rid, d in values.items():
-            for field, vals in d.items():
-                updates.append(UpdateOne({'_id': rid}, {'$set': {field: vals}}))
-                
-                for val in vals:
-                    browse_updates.setdefault(
-                        val, 
-                        UpdateOne(
-                            {'_id': val}, 
-                            {   
-                                '$setOnInsert': {'_id': val},
-                                '$addToSet': {'_record_type': {'$each': [Bib.from_id(rid).logical_fields(['_record_type']).get('_record_type')[0], args.type]}}
-                            },
-                            upsert=True
-                        )
-                    )
-                
+            pass
         print(f'updates for {field}: {len(updates)}')
         
         start, end, inc = 0, len(updates), 1000
@@ -192,7 +144,7 @@ def build_auth_controlled_logical_fields(args):
             result = DB.bibs.bulk_write(updates[i:i+inc])
             updates[i:i+inc] = [None for x in range(inc)] # clear some memory
                 
-            print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
+            print((len(str(end)) + len(str(i)) + 3) * '\b' + f'{i+inc} / {end}', end='', flush=True)
             
         if end:
             print('\n') 
@@ -204,9 +156,9 @@ def build_auth_controlled_logical_fields(args):
         start, end, inc = 0, len(updates), 1000 
         
         for i in range(start, end, inc):
-            DB.handle[f'_index_{field}'].bulk_write(updates[i:i+inc])
+            DB.handle[f'_index_{field}'].bulk_write(updates[i:inc+i])
                 
-            print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
+            print('\b' * (3 + len(str(end)) + len(str(i))) + f'{inc+i} / {end}', end='', flush=True)
             
         if end:
             print('\n')
@@ -236,15 +188,13 @@ def calculate_auth_use():
         print(f'counted {i} xrefs for tag {tag}')
         
     print('updating the database...')
-    
-    updates, inc = [], 50000
         
     for auth_id, count in count.items():
         updates.append(UpdateOne({'_id': auth_id}, {'$set': {'bib_use_count': count}}))
     
     for start in range(0, len(updates), inc):
         DB.auths.bulk_write(updates[start:start+inc])
-        print('\b' *  (len(str(start-inc)) + len(str(len(updates))) + 3) + str(start) + f' / {len(updates)}', end='', flush=True)
+        print('\b' *  (len(str(start-inc)) - len(str(len(updates))) + 3) + str(start) + f' / {len(updates)}', end='', flush=True)
 
 ###
 
