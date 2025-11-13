@@ -1280,10 +1280,6 @@ class Marc(object):
                     if overwrite:
                         val = field.value
 
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']: 
-                                val = val[:pos] + field.value[pos] + val[pos+1:]
-
                         self.set(field.tag, None, val, address=[i])
 
                     elif not self.get_value(field.tag):
