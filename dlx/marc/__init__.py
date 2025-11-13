@@ -299,7 +299,7 @@ class MarcSet():
                     self._count = self.handle.count_documents(*args, **kwargs)
                 else:
                     # no criteria
-                    self._count = self.handle.estimated_document_count()
+                    self._count = self.handle.count_documents(*args, **kwargs)
 
             return self._count
         else:
