@@ -1267,33 +1267,28 @@ class Marc(object):
         -------
         self
         """
-
-        assert isinstance(to_merge, Marc)
-
-        diff = self.diff(to_merge)
-        diffrec = type(self)()
-        diffrec.fields = diff.b
-
-        for tag in diffrec.get_tags():
-            for i, field in enumerate(diffrec.get_fields(tag)):
-                if isinstance(field, Controlfield):
+        if not isinstance(to_merge, Marc):
+            raise ValueError("to_merge must be a Marc object")
+    
+        # Get all tags from both records
+        self_tags = {field.tag for field in self.fields}
+        merge_tags = {field.tag for field in to_merge.fields}
+    
+        for tag in merge_tags:
+            if overwrite or tag not in self_tags:
+                # If overwriting or tag doesn't exist in self, add all fields with this tag
+                for field in to_merge.get_fields(tag):
+                    # Remove existing fields with same tag if overwriting
                     if overwrite:
-                        val = field.value
-
-                        for pos in range(len(val)):
-                            if val[pos] in [' ', '|']: 
-                                val = val[:pos] + field.value[pos] + val[pos+1:]
-
-                        self.set(field.tag, None, val, address=[i])
-
-                    elif not self.get_value(field.tag):
-                        self.fields.append(field)
-
-                else:
-                    for j, sub in enumerate(field.subfields):
-                        if overwrite or not self.get_value(field.tag, sub.code, address=[i, j]):
-                            self.set(field.tag, sub.code, getattr(sub, 'xref', None) or sub.value, address=[i, j])
-
+                        self.delete_fields(tag)
+                    # Add the field from to_merge
+                    if isinstance(field, Controlfield):
+                        self.set(field.tag, None, field.value)
+                    else:
+                        for subfield in field.subfields:
+                            self.set(field.tag, subfield.code, subfield.value, 
+                                    ind1=field.ind1, ind2=field.ind2)
+    
         return self
 
     def diff(self, other):
