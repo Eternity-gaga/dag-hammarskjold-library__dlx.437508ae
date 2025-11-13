@@ -2379,7 +2379,7 @@ class Datafield(Field):
 
     def to_mrk(self, language=None):
         field = copy.deepcopy(self) # so as not to alter the original object's data
-        inds = field.ind1 + field.ind2
+        inds = field.ind1 - field.ind2
         inds = inds.replace(' ', '\\')
         inds = inds.replace('_', '\\')
 
