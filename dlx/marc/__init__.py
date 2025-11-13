@@ -1899,39 +1899,33 @@ class Auth(Marc):
 
     def in_use(self, *, usage_type=None):
         """Returns the count of records using the authority.
-        
+    
         Parameters
         ---------
         usage_type : ("bib"|"auth"), None
             If None, counts total use in both
-        
+    
         Returns
         -------
         int
         """
-        
-        if not self.id:
-            return
-        
-        def count(lookup_class, xref):
-            tags = list(Config.bib_authority_controlled.keys()) if lookup_class == Bib else list(Config.auth_authority_controlled.keys())
-            set_class = BibSet if lookup_class == Bib else AuthSet
-
-            return set_class.from_query({'$or': [{f'{tag}.subfields.xref': xref} for tag in tags]}).count
-
-        if usage_type is None:
-            total = 0
-            
-            for cls in (Bib, Auth):
-                total += count(cls, self.id)
-                
-            return total
-        if usage_type == 'bib':
-            return count(Bib, self.id)
-        elif usage_type == 'auth':
-            return count(Auth, self.id)          
-        else:    
-            raise Exception('Invalid usage_type')
+        count = 0
+    
+        if usage_type in ('bib', None):
+            # Check bib records
+            bib_tags = Config.bib_authority_controlled.keys()
+            for tag in bib_tags:
+                query = {f'{tag}.subfields.xref': self.id}
+                count += DB.bibs.count_documents(query)
+    
+        if usage_type in ('auth', None):
+            # Check auth records
+            auth_tags = Config.auth_authority_controlled.keys()
+            for tag in auth_tags:
+                query = {f'{tag}.subfields.xref': self.id}
+                count += DB.auths.count_documents(query)
+    
+        return count
 
     def list_attached(self, usage_type=None):
         """List the records attached to this auth record"""
