@@ -527,11 +527,38 @@ class Marc(object):
 
     @classmethod
     def from_query(cls, *args, **kwargs):
-        if 'collation' not in kwargs and Config.marc_index_default_collation:
-            #warn('Collation not set. Using default collation set in config')
-            kwargs['collation'] = Config.marc_index_default_collation
+        """Instantiates a Marc object from a Pymongo database query.
 
-        return next(cls.set_class.from_query(*args, **kwargs), None)
+        Parameters
+        ----------
+        filter : (dict|bson.SON), dlx.marc.Query
+            A valid Pymongo query filter against the database or a dlx.marc.Query object
+        *args, **kwargs : 
+            Passes all remaining arguments to `pymongo.collection.Collection.find_one()`
+
+        Returns
+        -------
+        Marc
+            A Marc record instance or None if no record matches the query
+        """
+        auth_control = kwargs.pop('auth_control', False)
+    
+        if isinstance(args[0], Query):
+            args[0].record_type = cls.record_type
+            query = args[0].compile()
+        elif isinstance(args[0], Condition):
+            args[0].record_type = cls.record_type
+            query = args[0].compile()
+        else:
+            query = args[0]
+
+        args = [query, *args[1:]]
+        doc = cls.handle().find_one(*args, **kwargs)
+    
+        if doc is None:
+            return None
+        
+        return cls(doc, auth_control=auth_control)
 
     @classmethod
     def count_documents(cls, *args, **kwargs):
