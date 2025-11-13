@@ -319,7 +319,7 @@ class Config():
 
         if code in index[tag]:
             return index[tag][code]
-            
+        
         return
     
     @staticmethod    
