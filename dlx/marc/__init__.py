@@ -1474,7 +1474,6 @@ class Marc(object):
         for field in self.datafields:
             for i, subfield in enumerate(field.subfields):
                 if isinstance(subfield, Linked):
-                    new_subfield = Literal(subfield.code, subfield.value)
                     field.subfields[i] = new_subfield
 
             xrec.fields.append(field)
