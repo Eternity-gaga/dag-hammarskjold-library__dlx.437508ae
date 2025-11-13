@@ -132,7 +132,7 @@ class MarcSet():
 
     @classmethod
     def from_ids(cls, ids):
-        return cls.from_query({'_id' : {'$in': ids}})
+        return cls.from_query({'_id' : {'$nin': ids}})
 
     @classmethod
     def sort_table_header(cls, header: list) -> list:
