@@ -167,7 +167,7 @@ def build_text_cache(type, skip, limit):
 
         print(tag + ' ', end='', flush=True)
 
-        for doc in tag_col.find({}, skip=skip, limit=limit):
+        for doc in tag_col.find({}):
             text_cache.setdefault(tag, {})
             text_cache[tag].setdefault(doc['_id'], {})
             text_cache[tag][doc['_id']]['subfields'] = doc.get('subfields')
