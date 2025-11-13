@@ -1484,7 +1484,38 @@ class Marc(object):
     #### de-serializations
 
     def from_mij(self, string):
-        pass
+        """Parses a MARC-in-JSON string into a Marc object.
+    
+        Parameters
+        ----------
+        string : str
+            The MARC-in-JSON string to parse
+        
+        Returns
+        -------
+        Marc
+            The populated Marc object
+        """
+        mij = json.loads(string)
+    
+        # Set leader if present
+        if 'leader' in mij:
+            self.set('000', None, mij['leader'])
+    
+        # Process each field
+        for field in mij.get('fields', []):
+            for tag, content in field.items():
+                if tag[:2] == '00':  # Control field
+                    self.set(tag, None, content)
+                else:  # Data field
+                    ind1 = content.get('ind1', ' ')
+                    ind2 = content.get('ind2', ' ')
+                
+                    for subfield in content.get('subfields', []):
+                        for code, value in subfield.items():
+                            self.set(tag, code, value, ind1=ind1, ind2=ind2)
+    
+        return self
 
     @classmethod
     def from_mrc(cls, string):
