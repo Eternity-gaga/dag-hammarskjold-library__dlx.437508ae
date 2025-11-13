@@ -993,34 +993,21 @@ class Marc(object):
 
         # history
         def save_history():
+            """Saves the current state of the record to the history collection before updating"""
             try:
                 history_collection = DB.handle[self.record_type + '_history']
                 record_history = history_collection.find_one({'_id': self.id})
-
-                if record_history:
-                    # capture previous state if record originated in another db
-                    if record_history.get('history') is None:
-                        if previous_state:
-                            previous_state['user'] = 'system import'
-                            record_history['history'] = [previous_state, data]
-                        else:
-                            record_history['history'] = [data]
-                    else:
-                        record_history['history'].append(data)
-                else:
+        
+                if record_history is None:
+                    # First time saving history for this record
                     record_history = SON()
                     record_history['_id'] = self.id
-
-                    if new_record:
-                        record_history['created'] = SON({'user': user, 'time': datetime.now(timezone.utc)})
-
-                    # capture previous state if record originated in another db
-                    if previous_state:
-                        previous_state['user'] = 'system import'
-                        record_history['history'] = [previous_state, data]
-                    else:
-                        record_history['history'] = [data]
-
+                    record_history['history'] = [self.to_bson()]
+                else:
+                    # Append current state to existing history
+                    record_history['history'].append(self.to_bson())
+            
+                # Update the history collection
                 history_collection.replace_one({'_id': self.id}, record_history, upsert=True)
             except Exception as err:
                 LOGGER.exception(err)
