@@ -1914,10 +1914,35 @@ class Auth(Marc):
             return
         
         def count(lookup_class, xref):
-            tags = list(Config.bib_authority_controlled.keys()) if lookup_class == Bib else list(Config.auth_authority_controlled.keys())
-            set_class = BibSet if lookup_class == Bib else AuthSet
-
-            return set_class.from_query({'$or': [{f'{tag}.subfields.xref': xref} for tag in tags]}).count
+            """Count how many records of the given type reference the specified authority record.
+    
+            Parameters
+            ----------
+            lookup_class : class
+                Either Bib or Auth class to specify which type of records to count
+            xref : int
+                The authority record ID to check for references
+        
+            Returns
+            -------
+            int
+                The count of records referencing the authority
+            """
+            # Get the authority-controlled fields configuration for the record type
+            auth_controlled = (Config.bib_authority_controlled if lookup_class == Bib 
+                              else Config.auth_authority_controlled)
+    
+            # Build query conditions for all authority-controlled fields
+            conditions = []
+            for tag in auth_controlled:
+                conditions.append(Raw({f'{tag}.subfields.xref': xref}, record_type=lookup_class.record_type))
+    
+            if not conditions:
+                return 0
+    
+            # Combine conditions with OR and count matching records
+            query = Query(Or(*conditions))
+            return lookup_class.set_class.from_query(query.compile()).count
 
         if usage_type is None:
             total = 0
