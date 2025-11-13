@@ -1571,14 +1571,12 @@ class Marc(object):
 
         assert isinstance(root, ElementTree.Element)
         self = cls()
-            
+        
         for node in filter(lambda x: re.search('controlfield$', x.tag), root):
             self.set(node.attrib['tag'], None, node.text)
 
         for field_node in filter(lambda x: re.search('datafield$', x.tag), root):
             tag = field_node.attrib['tag']
-            field = Datafield(record_type=cls.record_type, tag=tag, ind1=field_node.attrib['ind1'], ind2=field_node.attrib['ind2'])
-            tag_nodes = filter(lambda x: re.search('subfield$', x.tag), field_node)
 
             # capture the xref if any
             xref = None
@@ -1591,7 +1589,6 @@ class Marc(object):
             ambiguous = []
 
             for subfield_node in tag_nodes:
-                code = subfield_node.attrib['code']
 
                 if auth_control and Config.is_authority_controlled(self.record_type, field.tag, subfield_node.attrib['code']):
                     value = xref if xref else subfield_node.text
@@ -1610,12 +1607,12 @@ class Marc(object):
                         field.set(code, xref, auth_control=auth_control, place='+')
                     else:
                         raise AmbiguousAuthValue(self.record_type, tag, '*', str([x.to_str() for x in ambiguous]))
-            
+        
             if delete_subfield_zero:
                 field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
-                
-            self.fields.append(field)
             
+            self.fields.append(field)
+        
         return self
         
     @classmethod
