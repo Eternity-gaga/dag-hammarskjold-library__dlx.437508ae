@@ -2383,11 +2383,6 @@ class Datafield(Field):
         inds = inds.replace(' ', '\\')
         inds = inds.replace('_', '\\')
 
-        # add first xref found to $0 if $0 doesn't already exist
-        if subfield := next(filter(lambda x: hasattr(x, 'xref'), field.subfields), None):
-            if field.get_subfield('0') is None:
-                field.subfields.append(Literal('0', str(subfield.xref)))
-
         string = f'={field.tag}  {inds}'
 
         for sub in field.subfields:
