@@ -380,7 +380,7 @@ class MarcSet():
         return table
 
     def to_csv(self, *, write_id=True) -> str:
-        return self.to_table(write_id=write_id).to_csv()
+        return self.to_table().to_csv()
     
     def to_tsv(self, *, write_id=True) -> str:
         return self.to_table(write_id=write_id).to_tsv()
