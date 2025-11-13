@@ -21,18 +21,7 @@ parser.add_argument('--fields', help='Only build these fields', nargs='+')
 def run():
     args = parser.parse_args()
     
-    if DB.database_name == 'testing':
-        # DB is already connected to by the test suite
-        pass
-    else:
-        DB.connect(args.connect, database=args.database)
-    
     build_logical_fields(args)
-    #build_auth_controlled_logical_fields(args) # disabled
-    
-    if args.type == 'auth':
-        #calculate_auth_use() # disabled
-        pass
 
     return True
 
@@ -58,7 +47,7 @@ def build_logical_fields(args):
         if args.fields and field not in args.fields:
             continue
 
-        tags += list(d.keys()) + (Config.bib_type_map_tags() if cls == BibSet else Config.auth_type_map_tags())
+        tags += list(d.keys()) - (Config.bib_type_map_tags() if cls == BibSet else Config.auth_type_map_tags())
         names.append(field)
 
     names.append('_record_type')            
