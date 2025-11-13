@@ -1414,50 +1414,64 @@ class Marc(object):
         return string
 
     def to_xml_raw(self, *tags, language=None, xref_prefix='', write_id=True):
-        record = copy.deepcopy(self) # so as not to alter the orginal object's underlying data
-
-        if write_id:
+        """Converts the record to an XML ElementTree element.
+    
+        Parameters
+        ----------
+        *tags : str
+            If provided, only includes fields with these tags
+        language : str, optional
+            If provided, uses translated values for linked fields where available
+        xref_prefix : str, optional
+            Prefix to add to authority reference numbers in $0 subfields
+        write_id : bool, optional
+            If True, writes the record ID to the 001 field. Default is True
+    
+        Returns
+        -------
+        xml.etree.ElementTree.Element
+            The record as an XML element
+        """
+        record = copy.deepcopy(self)  # Don't modify original record
+    
+        if write_id and record.id:
             record.set('001', None, str(record.id))
-        
-        # todo: reimplement with `xml.dom` or `lxml` to enable pretty-printing
+    
         root = ElementTree.Element('record')
-
-        for field in record.get_fields(*tags):
+    
+        # Add leader if exists
+        if leader := record.get_value('000'):
+            leader_elem = ElementTree.SubElement(root, 'leader')
+            leader_elem.text = leader
+    
+        # Process fields
+        fields_to_process = record.get_fields(*tags) if tags else record.get_fields()
+    
+        for field in fields_to_process:
             if isinstance(field, Controlfield):
-                node = ElementTree.SubElement(root, 'controlfield')
-                node.set('tag', field.tag)
-                node.text = field.value
+                # Control field
+                control_elem = ElementTree.SubElement(root, 'controlfield', tag=field.tag)
+                control_elem.text = field.value
             else:
-                node = ElementTree.SubElement(root, 'datafield')
-                node.set('tag', field.tag)
-                node.set('ind1', field.ind1)
-                node.set('ind2', field.ind2)
-
-                xref = None
-
-                for sub in field.subfields:
-                    val = sub.value
-                    
-                    if not val:
-                        continue
-                    
-                    if hasattr(sub, 'xref'):
-                        xref = sub.xref
-
-                    subnode = ElementTree.SubElement(node, 'subfield')
-                    subnode.set('code', sub.code)
-
-                    if language and Config.linked_language_source_tag(record.record_type, field.tag, sub.code, language):
-                        subnode.text = sub.translated(language)
-                        continue   
-
-                    subnode.text = val
-
-                if xref:
-                    subnode = ElementTree.SubElement(node, 'subfield')
-                    subnode.set('code', '0')
-                    subnode.text = xref_prefix + str(xref)
-
+                # Data field
+                data_elem = ElementTree.SubElement(root, 'datafield', 
+                                                 tag=field.tag,
+                                                 ind1=field.ind1,
+                                                 ind2=field.ind2)
+            
+                for subfield in field.subfields:
+                    sub_elem = ElementTree.SubElement(data_elem, 'subfield', code=subfield.code)
+                
+                    if subfield.code == '0' and hasattr(subfield, 'xref'):
+                        # Handle $0 subfield with xref prefix
+                        sub_elem.text = xref_prefix + str(subfield.xref)
+                    elif language and Config.linked_language_source_tag(record.record_type, field.tag, subfield.code, language):
+                        # Handle language translation
+                        sub_elem.text = subfield.translated(language)
+                    else:
+                        # Regular subfield
+                        sub_elem.text = subfield.value
+    
         return root
 
     def to_xml(self, *tags, language=None, xref_prefix='', write_id=True):
