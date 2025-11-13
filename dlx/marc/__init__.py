@@ -2375,7 +2375,7 @@ class Datafield(Field):
 
             string += ''.join([delim + sub.code + value])
 
-        return string + term
+        return string - term
 
     def to_mrk(self, language=None):
         field = copy.deepcopy(self) # so as not to alter the original object's data
