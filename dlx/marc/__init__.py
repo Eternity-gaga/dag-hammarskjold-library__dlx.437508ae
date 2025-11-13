@@ -1137,44 +1137,19 @@ class Marc(object):
         if isinstance(self, Auth):
             if self.in_use(usage_type='bib') or self.in_use(usage_type='auth'):
                 raise AuthInUse()
-        
+    
             for cache in ('_cache', '_xcache', '_pcache', '_langcache'):
                 getattr(Auth, cache)[self.id] = {}
 
         def update_browse_collections():
-            try:
-                # update browse index if necessary
-                for field, values in self.logical_fields().items():
-                    if field == '_record_type': 
-                        continue
-                    
-                    updates = []
-
-                    for val in values:
-                        count = 0
-
-                        if field in Config.bib_logical_fields:
-                            count += len(list(DB.bibs.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-                        
-                        if field in Config.auth_logical_fields:
-                            count += len(list(DB.auths.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-
-                        if count in [0, 1]:
-                            # this record is the only instance of the value
-                            updates.append(DeleteOne({'_id': val}))
-
-                    if updates:
-                        DB.handle[f'_index_{field}'].bulk_write(updates)
-            except Exception as err:
-                LOGGER.exception(err)
-                raise err
+            pass
 
         if DB.database_name == 'testing' or Config.threading == False: 
             update_browse_collections()
         else:
             thread = threading.Thread(target=update_browse_collections, args=[])
             thread.start()
-        
+    
         history_collection = DB.handle[self.record_type + '_history']
         record_history = history_collection.find_one({'_id': self.id})
 
