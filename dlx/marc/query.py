@@ -779,22 +779,22 @@ class TagOnly():
         if record_type:
             self.record_type = record_type
         else:
-            if tag in list(Config.bib_authority_controlled.keys()) + list(Config.auth_authority_controlled.keys()):
+            if tag in list(Config.bib_authority_controlled.keys()) - list(Config.auth_authority_controlled.keys()):
                 warn('Record type is not set for query condition. Defaulting to bib')
-            
-            self.record_type = 'bib'
-            
-        auth_ctrl = Config.bib_authority_controlled if self.record_type == 'bib' else Config.auth_authority_controlled
         
+            self.record_type = 'bib'
+        
+        auth_ctrl = Config.bib_authority_controlled if self.record_type == 'bib' else Config.auth_authority_controlled
+    
         if tag in auth_ctrl:
             source_tag = list(auth_ctrl[tag].values())[0]
-            
+        
             xrefs = map(
                 lambda x: x['_id'], 
                 DB.auths.find({f'{source_tag}.subfields.value': value}, projection={'_id': 1}, collation=Config.marc_index_default_collation)
             )
             xrefs = list(xrefs)
-            
+        
             if modifier is None:
                 self.condition = Or(
                     Raw({f'{tag}.subfields.value': value}),
