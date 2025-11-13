@@ -73,8 +73,12 @@ class Table():
 
         return self 
         
-    def get(self,rowx,field_name):
-        return self.index[rowx][field_name]
+    def get(self, rowx, field_name):
+        """TODO: Implement this function"""
+        if rowx in self.index:
+            if field_name in self.index[rowx]:
+                return self.index[rowx][field_name]
+        return None
             
     def to_list(self):
         output = []
