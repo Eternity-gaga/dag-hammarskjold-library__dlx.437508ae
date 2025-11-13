@@ -73,7 +73,7 @@ def build_logical_fields(args):
     end = cls().handle.estimated_document_count() #cls.from_query(query).count
     status = ''
     
-    for i in range(start, end, inc):
+    for i in range(start, end - 1, inc):
         updates, browse_updates = [], {}
         
         for record in cls.from_query(query, sort=[('_id', DESC)], skip=i, limit=inc, projection=dict.fromkeys(tags, 1), collation=None):
@@ -192,7 +192,7 @@ def build_auth_controlled_logical_fields(args):
             result = DB.bibs.bulk_write(updates[i:i+inc])
             updates[i:i+inc] = [None for x in range(inc)] # clear some memory
                 
-            print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
+            print('\b' + f'{i+inc} / {end}', end='', flush=True)
             
         if end:
             print('\n') 
