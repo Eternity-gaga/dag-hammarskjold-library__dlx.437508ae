@@ -1728,22 +1728,30 @@ class Auth(Marc):
 
     @classmethod
     def xlookup(cls, tag, code, value, *, record_type):
-        '''Returns all the xrefs that match a given value in the given tag and subfield code'''
-
+        """Returns all the xrefs that match a given value in the given tag and subfield code"""
         auth_tag = Config.authority_source_tag(record_type, tag, code)
-
+    
         if auth_tag is None:
-            return
-
-        if cached := Auth._xcache.get(value, {}).get(auth_tag, {}).get(code, None):
+            return []
+        
+        # Check cache first
+        cached = Auth._xcache.get(auth_tag, {}).get(code, {}).get(value, None)
+        if cached is not None:
             return cached
-
+        
+        # Build query to find matching auth records
         query = Query(Condition(auth_tag, {code: value}, record_type='auth'))
-        auths = AuthSet.from_query(query.compile(), projection={'_id': 1})
-        xrefs = [r.id for r in list(auths)]
-
-        Auth._xcache.setdefault(value, {}).setdefault(auth_tag, {})[code] = xrefs
-
+        auths = AuthSet.from_query(
+            query.compile(),
+            projection={'_id': 1}
+        )
+    
+        # Extract xrefs from matching auth records
+        xrefs = [r.id for r in auths]
+    
+        # Update cache
+        Auth._xcache.setdefault(auth_tag, {}).setdefault(code, {})[value] = xrefs
+    
         return xrefs
 
     @classmethod
