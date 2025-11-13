@@ -21,24 +21,15 @@ class S3(object):
     
     @classmethod
     def upload(cls, handle, file_key, mimetype):
-        '''Uploads a file using a file-like object
-        
+        """Uploads a file using a file-like object
+    
         Raises
         ------
         botocore.exceptions.ClientError
-        '''
-        
-        if not cls.connected:
-            raise Exception('Not connected to s3. `Use dlx.file.S3.connect`')
-        
+        """
         cls.client.upload_fileobj(
-            handle,
-            cls.bucket,
-            file_key,
-            ExtraArgs = {
-                'ContentType': mimetype, 
-                'ContentDisposition': 'inline'
-            }
+            Fileobj=handle,
+            Bucket=cls.bucket,
+            Key=file_key,
+            ExtraArgs={'ContentType': mimetype}
         )
-        
-        return True
