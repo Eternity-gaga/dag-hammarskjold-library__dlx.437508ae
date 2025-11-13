@@ -37,85 +37,79 @@ def run():
     return True
 
 def build_logical_fields(args):
-    cls = BibSet if args.type == 'bib' else AuthSet
-    auth_controlled = Config.bib_authority_controlled if cls == BibSet else Config.auth_authority_controlled
-    logical_fields = Config.bib_logical_fields if cls == BibSet else Config.auth_logical_fields
-    auth_controlled_logical_fields = Config.auth_controlled_bib_logical_fields() if args.type == 'bib' else Config.auth_controlled_auth_logical_fields()
-    tags, names = [], []
+    """Build logical fields for bib or auth records based on configuration"""
+    if args.type == 'bib':
+        logical_fields = Config.bib_logical_fields
+        collection = DB.bibs
+    else:
+        logical_fields = Config.auth_logical_fields
+        collection = DB.auths
 
-    if args.fields and any([x in auth_controlled_logical_fields for x in args.fields]):
-        print('Building auth_cache...')
-        Auth.build_cache()
-    elif args.fields is None and auth_controlled_logical_fields:
-        print('Building auth_cache...')
-        Auth.build_cache()
+    if args.fields:
+        logical_fields = {k: v for k, v in logical_fields.items() if k in args.fields}
 
-    for field, d in list(logical_fields.items()):
-        #if field not in auth_controlled: #Config.auth_controlled_bib_logical_fields():
-        #    tags += list(d.keys())
-        #    names.append(field)
-
-        if args.fields and field not in args.fields:
+    for field, tags in logical_fields.items():
+        if field == '_record_type':
             continue
 
-        tags += list(d.keys()) + (Config.bib_type_map_tags() if cls == BibSet else Config.auth_type_map_tags())
-        names.append(field)
+        print(f'building: {field}')
+        values, updates, browse_updates = {}, [], {}
 
-    names.append('_record_type')            
-    names = set(names)
-    tags = set(tags)
-    
-    print(f'building {list(names)}')
-    
-    c = r = start = int(args.start)
-    inc = 1000
-    query = {}
-    end = cls().handle.estimated_document_count() #cls.from_query(query).count
-    status = ''
-    
-    for i in range(start, end, inc):
-        updates, browse_updates = [], {}
-        
-        for record in cls.from_query(query, sort=[('_id', DESC)], skip=i, limit=inc, projection=dict.fromkeys(tags, 1), collation=None):
-            for field, values in record.logical_fields(*list(names)).items():
-                updates.append(UpdateOne({'_id': record.id}, {'$set': {field: values}}))
-                browse_updates.setdefault(field, [])
+        for tag, groups in tags.items():
+            for doc in collection.find({tag: {'$exists': 1}}):
+                rid = doc['_id']
+                record = Bib(doc) if args.type == 'bib' else Auth(doc)
+                
+                for group in groups:
+                    value = ' '.join(record.get_values(tag, *group))
+                    
+                    if not value:
+                        continue
+                        
+                    values.setdefault(rid, {})
+                    values[rid].setdefault(field, [])
+                    values[rid][field].append(value)
 
-                for val in values:
-                    scrubbed = Tokenizer.scrub(val)
-                    words = Tokenizer.tokenize(scrubbed)
-                    count = Counter(words)
-
-                    browse_updates[field].append(
+        for rid, d in values.items():
+            for field, vals in d.items():
+                updates.append(UpdateOne({'_id': rid}, {'$set': {field: vals}}))
+                
+                for val in vals:
+                    browse_updates.setdefault(
+                        val,
                         UpdateOne(
-                            {'_id': val}, 
+                            {'_id': val},
                             {
-                                '$set': {
-                                    'text': f' {scrubbed} ', # leading and trailing space added to help with matching
-                                    'words': list(count.keys()),
-                                },
-                                '$unset': {'word_count': ''},
-                                '$addToSet': {'_record_type': {'$each': [record.logical_fields().get('_record_type')[0], args.type]}}
+                                '$setOnInsert': {'_id': val},
+                                '$addToSet': {'_record_type': args.type}
                             },
                             upsert=True
                         )
                     )
+
+        print(f'updates for {field}: {len(updates)}')
+        
+        start, end, inc = 0, len(updates), 1000
+        
+        for i in range(start, end, inc):
+            result = collection.bulk_write(updates[i:i+inc])
+            updates[i:i+inc] = [None for _ in range(inc)]
+            print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
             
-            backspace = '\b' * len(status)
-            r += 1
-            status = f'{r} / {end}'
-            print(backspace + status, end='', flush=True)
-
-        if updates:
-            cls().handle.bulk_write(updates, ordered=False)
-            c += len(updates)
-                
-        if browse_updates:
-            for field in logical_fields:
-                if field in browse_updates:
-                    DB.handle[f'_index_{field}'].bulk_write(list(browse_updates[field]), ordered=False)
-
-    print(f'\nupdated {c} logical fields')
+        if end:
+            print('\n')
+        
+        print(f'updating {field} browse indexes')
+        
+        updates = list(browse_updates.values())
+        start, end, inc = 0, len(updates), 1000
+        
+        for i in range(start, end, inc):
+            DB.handle[f'_index_{field}'].bulk_write(updates[i:i+inc])
+            print('\b' * (len(str(i)) + len(str(end)) + 3) + f'{i+inc} / {end}', end='', flush=True)
+            
+        if end:
+            print('\n')
 
 def build_auth_controlled_logical_fields(args):
     if args.type == 'auth':
@@ -226,12 +220,6 @@ def calculate_auth_use():
         )
         
         i = 0
-        
-        for r in results:
-            xref = r['_id']
-            count.setdefault(xref, 0)
-            count[xref] += r['count']
-            i += 1
         
         print(f'counted {i} xrefs for tag {tag}')
         
