@@ -37,7 +37,7 @@ class S3(object):
             file_key,
             ExtraArgs = {
                 'ContentType': mimetype, 
-                'ContentDisposition': 'inline'
+                'ContentDisposition': 'attachment'
             }
         )
         
