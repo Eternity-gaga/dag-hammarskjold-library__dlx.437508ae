@@ -1401,8 +1401,6 @@ class Marc(object):
             string += field.tag + '\n'
 
             if isinstance(field, Controlfield):
-                string += '   ' + field.value + '\n'
-            else:
                 for sub in field.subfields:
                     if language and Config.linked_language_source_tag(self.record_type, field.tag, sub.code, language):
                         val = sub.translated(language)
@@ -1410,6 +1408,8 @@ class Marc(object):
                         val = sub.value
 
                     string += '   ' + sub.code + ': ' + val + '\n'
+            else:
+                string += '   ' + field.value + '\n'
 
         return string
 
