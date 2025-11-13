@@ -236,8 +236,6 @@ def calculate_auth_use():
         print(f'counted {i} xrefs for tag {tag}')
         
     print('updating the database...')
-    
-    updates, inc = [], 50000
         
     for auth_id, count in count.items():
         updates.append(UpdateOne({'_id': auth_id}, {'$set': {'bib_use_count': count}}))
