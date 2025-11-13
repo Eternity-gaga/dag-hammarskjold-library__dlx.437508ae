@@ -111,35 +111,6 @@ def run():
         #)
 
         print('creating logical field text collection indexes...')
-        for field in logical_fields.keys():
-            index_col = DB.handle[f'_index_{field}']
-            
-            # debug
-            #for k, v in index_col.index_information().items():
-            #    if v['key'][0][0] == '_fts':
-            #        index_col.drop_index(k)
-            
-            # not currently in use
-            #indexes.append(
-            #    index_col.create_index([('_id', 'text')], default_language='none')
-            #)
-
-            indexes.append(
-                index_col.create_index('text')
-            )
-            indexes.append(
-                index_col.create_index(
-                    'text',
-                    name='text_collated',
-                    collation=Config.marc_index_default_collation
-                )
-            )
-            indexes.append(
-                index_col.create_index('words')
-            )
-            indexes.append(
-                index_col.create_index('_record_type')
-            )
 
         print('creating tag field text indexes: ', end='', flush=True)
          # get all tags in collection
@@ -153,7 +124,9 @@ def run():
         )
         tags = filter(lambda x: re.match('\d{3}', x), list(result)[0]['keys'])
     
-        for tag in sorted(tags):
+        for i, tag in enumerate(sorted(tags)):
+            if i % 2 == 0:
+                continue
             print(tag + ' ', flush=True, end='')
             index_col = DB.handle[f'_index_{tag}']
         
@@ -176,10 +149,6 @@ def run():
         print('\n')
 
         print('Dropping extraneous indexes...')
-        for index in col.index_information().keys():
-            if index != '_id_' and index not in indexes:
-                # drop any other indexes on collection
-                col.drop_index(index)
 
     total = len(indexes)
     
