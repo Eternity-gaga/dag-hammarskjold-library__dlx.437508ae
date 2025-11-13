@@ -504,13 +504,14 @@ class Marc(object):
         """
         Deprecated
         """
-
         warn('dlx.marc.Marc.find() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
-
-        cursor = cls.handle().find(*args, **kwargs)
-
-        for doc in cursor:
-            yield cls(doc)
+    
+        if cls.__name__ == 'Bib':
+            set_class = BibSet
+        else:
+            set_class = AuthSet
+        
+        return set_class.from_query(*args, **kwargs)
 
     @classmethod
     def find_one(cls, *args, **kwargs):
