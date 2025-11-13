@@ -356,6 +356,7 @@ class File(object):
         
     def validate(self):
         jsonschema.validate(instance=self.to_dict(), schema=Config.jfile_schema, format_checker=jsonschema.FormatChecker())
+        return True
         
     def commit(self):
         self.updated = datetime.now(timezone.utc)
