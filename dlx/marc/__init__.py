@@ -2069,13 +2069,13 @@ class Diff():
         self.records = (a, b)
 
         # fields unique to record a
-        self.a = list(filter(lambda x: x not in b.fields, a.fields))
+        self.a = list(filter(lambda x: x.tag not in [y.tag for y in b.fields], a.fields))
         
         # fields unique to record b
-        self.b = list(filter(lambda x: x not in a.fields, b.fields))
+        self.b = list(filter(lambda x: x.tag not in [y.tag for y in a.fields], b.fields))
         
         # fields common to both records
-        self.c = list(filter(lambda x: x in b.fields, a.fields))
+        self.c = list(filter(lambda x: x.tag in [y.tag for y in b.fields], a.fields))
         
         # field orders are different
         self.d = [x for x in self.c if self.records[0].get_fields(x.tag).index(x) != self.records[1].get_fields(x.tag).index(x)]
