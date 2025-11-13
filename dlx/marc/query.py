@@ -850,7 +850,6 @@ class AtlasQuery():
         return self
 
     def compile(self):
-        pipeline = []
 
         if self.conditions:
             pipeline += [x.atlas_compile() for x in self.conditions]
