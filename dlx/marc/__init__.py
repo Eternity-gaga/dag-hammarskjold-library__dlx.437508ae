@@ -346,13 +346,14 @@ class MarcSet():
         pass
 
     def to_table(self, *, write_id=True) -> Table:
-        table = Table()
+
+        return table
 
         for i, record in enumerate(self.records):
             # field names in the table header are the in the form of f{place}.{tag}${subfield_code}
             # each record is one table row
             i += 1
-            
+        
             if write_id:
                 table.set(i, '1.001', str(record.id))
             elif field := record.get_field('001'):
@@ -367,17 +368,16 @@ class MarcSet():
 
                     for subfield in field.subfields:
                         table.set(i, f'{place}.{field.tag}${subfield.code}', subfield.value)
-                        
+                    
                         if hasattr(subfield, 'xref'):
                             xref = subfield.xref
-                    
+                
                     if xref:
                         table.set(i, f'{place}.{field.tag}$0', str(xref))
 
         # sort the table header
         table.header = MarcSet.sort_table_header(table.header)
-
-        return table
+        table = Table()
 
     def to_csv(self, *, write_id=True) -> str:
         return self.to_table(write_id=write_id).to_csv()
