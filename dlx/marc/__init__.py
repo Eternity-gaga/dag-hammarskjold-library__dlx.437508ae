@@ -1344,46 +1344,88 @@ class Marc(object):
         return json.dumps(mij)
 
     def to_mrc(self, *tags, language=None, write_id=True):
+        """Converts the record to MARC21 binary format.
+    
+        Parameters
+        ----------
+        *tags : str
+            Optional field tags to include. If empty, includes all fields.
+        language : str, optional
+            Language code for translated values if available
+        write_id : bool, default True
+            Whether to write the record ID to field 001
+        
+        Returns
+        -------
+        str
+            The record in MARC21 binary format
+        """
+        # Create a copy to avoid modifying original
         record = copy.deepcopy(self)
-
-        if write_id:
+    
+        # Set record ID if requested
+        if write_id and record.id:
             record.set('001', None, str(record.id))
-
-        directory = ''
-        data = ''
-        next_start = 0
-        field_terminator = u'\u001e'
-        record_terminator = u'\u001d'
-
-        for f in filter(lambda x: x.tag != '000', record.get_fields(*tags)):
-            text = f.to_mrc(language=language)
-            data += text
-            field_length = len(text.encode('utf-8'))
-            directory += f.tag + str(field_length).zfill(4) + str(next_start).zfill(5)
-            next_start += field_length
-
-        directory += field_terminator
-        data += record_terminator
-        leader_dir_len = len(directory.encode('utf-8')) + 24
-        base_address = str(leader_dir_len).zfill(5)
-        total_len = str(leader_dir_len + len(data.encode('utf-8'))).zfill(5)
-
-        leader = record.get_value('000')
-
-        if not leader:
-            leader = '|' * 24
-        elif len(leader) < 24:
-            leader = record.leader.ljust(24, '|')
-
-        new_leader = total_len \
-            + leader[5:9] \
-            + 'a' \
-            + '22' \
-            + base_address \
-            + leader[17:20] \
-            + '4500'        
-
-        return new_leader + directory + data
+    
+        # Get fields to include (filter by tags if specified)
+        fields = record.get_fields(*tags) if tags else record.get_fields()
+    
+        # Field delimiter and terminator
+        delim = u'\u001f'
+        term = u'\u001e'
+    
+        # Generate field data
+        field_data = []
+        for field in fields:
+            if isinstance(field, Controlfield):
+                field_data.append(field.value + term)
+            else:
+                # Datafield
+                data = field.ind1 + field.ind2
+                for sub in field.subfields:
+                    if language and Config.linked_language_source_tag(
+                        self.record_type, field.tag, sub.code, language
+                    ):
+                        value = sub.translated(language)
+                    else:
+                        value = sub.value or ''
+                    data += delim + sub.code + value
+                field_data.append(data + term)
+    
+        # Concatenate all field data
+        data = ''.join(field_data)
+    
+        # Generate directory entries
+        base_address = 24  # Leader is 24 bytes
+        dir_entries = []
+        pos = 0
+    
+        for i, field in enumerate(fields):
+            length = len(field_data[i])
+            dir_entry = f"{field.tag:03}{length:04}{pos:05}"
+            dir_entries.append(dir_entry)
+            pos += length
+    
+        directory = ''.join(dir_entries) + term
+    
+        # Calculate record length
+        record_length = len(directory) + len(data) + 1  # +1 for terminator
+    
+        # Generate leader
+        leader = record.get_value('000', None) or ' ' * 24
+        if len(leader) < 24:
+            leader = leader.ljust(24)
+    
+        # Update leader positions
+        leader = (
+            f"{record_length:05}" +  # positions 00-04
+            leader[5:12] +           # positions 05-11
+            f"{base_address:05}" +   # positions 12-16
+            leader[17:]               # positions 17-23
+        )
+    
+        # Combine all components
+        return leader + directory + data + term
 
     def to_mrk(self, *tags, language=None, write_id=True):
         record = copy.deepcopy(self) # so as not to alter the original object's data
