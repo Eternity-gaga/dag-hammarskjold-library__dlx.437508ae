@@ -821,9 +821,18 @@ class TagOnly():
         return self.condition.compile()
 
 class Any(TagOnly):
-    # deprecated
+    """Matches any subfield with the given value in the specified tag"""
+    
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Override the condition to match value in any subfield (not specific codes)
+        if isinstance(self.condition, Raw):
+            # For standard value matching
+            if f'{self.tag}.subfields.value' in self.condition.condition:
+                self.condition = Raw({f'{self.tag}.subfields.value': self.condition.condition[f'{self.tag}.subfields.value']})
+            # For regex matching
+            elif f'{self.tag}.subfields' in self.condition.condition:
+                self.condition = Raw({f'{self.tag}.subfields.value': self.condition.condition[f'{self.tag}.subfields']['$elemMatch']['value']})
 
 class AtlasQuery():
     '''Compiles into an aggregation pipeline'''
