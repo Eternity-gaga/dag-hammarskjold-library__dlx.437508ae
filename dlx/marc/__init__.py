@@ -2130,9 +2130,9 @@ class History():
 
 class BibHistory(History):
     def __init__(self):
+        super().__init__()
         self.record_class = Bib
         self.record_type = 'bib'
-        super().__init__()
 
 class AuthHistory(History):
     def __init(self):
