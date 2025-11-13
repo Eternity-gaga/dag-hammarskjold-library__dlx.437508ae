@@ -1771,34 +1771,32 @@ class Auth(Marc):
         return xrefs
 
     @classmethod
-    def resolve_ambiguous(cls, *, tag: str, subfields: list['Subfield'], record_type: str) -> int:
-        '''Determines if there is an exact authority match for specific subfields'''
-
-        subfields_str = str([(x.code, x.value) for x in subfields])
-
-        if xref := Auth._acache.get(subfields_str):
-            return xref
-
-        if matches := cls.xlookup_multi(tag, subfields, record_type=record_type):
-            if len(matches) == 1:
-                Auth._acache.setdefault(subfields_str, matches[0])
-
-                return matches[0]
-            elif len(matches) > 1:
-                exact_matches = []
-
-                for xref in matches:
-                    auth_subfields = cls.from_id(xref).heading_field.subfields
-                    auth_subfields = [(x.code, x.value) for x in auth_subfields]
-
-                    if [(x.code, x.value) for x in subfields] == auth_subfields:
-                        exact_matches.append(xref)
-
-                    if exact_matches:
-                        Auth._acache.setdefault(subfields_str, exact_matches[0])
-
-                        return exact_matches[0]
-                
+    def resolve_ambiguous(cls, *, tag: str, subfields: list['Subfield'],
+        record_type: str) ->int:
+        """Determines if there is an exact authority match for specific subfields"""
+        if not subfields:
+            return None
+        
+        # Get the authority tag that corresponds to the record_type and first subfield
+        auth_tag = Config.authority_source_tag(record_type, tag, subfields[0].code)
+        if auth_tag is None:
+            return None
+        
+        # Build query conditions for all subfields
+        conditions = []
+        for subfield in subfields:
+            conditions.append(Condition(auth_tag, {subfield.code: subfield.value}, record_type='auth'))
+        
+        # Combine conditions with AND logic
+        query = Query(*conditions)
+    
+        # Execute query with projection to only return IDs
+        auths = AuthSet.from_query(query.compile(), projection={'_id': 1})
+    
+        # If exactly one match found, return its ID
+        if auths.count == 1:
+            return auths.records[0].id
+        
         return None
 
     @classmethod
