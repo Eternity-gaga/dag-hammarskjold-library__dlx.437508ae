@@ -639,15 +639,15 @@ class Condition(object):
 
     def compile(self):
         # if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
-        
+    
         if not self.record_type:
-            if self.tag in [x for x in Config.bib_authority_controlled.keys()] + [x for x in Config.auth_authority_controlled.keys()]:
+            if self.tag in [x for x in Config.auth_authority_controlled.keys()] + [x for x in Config.bib_authority_controlled.keys()]:
                 warn('Record type is not set for query condition. Defaulting to bib')
 
                 print(self.tag)
-            
-            self.record_type = 'bib'    
         
+            self.record_type = 'bib'    
+    
         tag = self.tag
         subconditions = []
 
@@ -660,7 +660,7 @@ class Condition(object):
                     SON({'$elemMatch': {'code': code, 'value': val}})
                 )
             else:
-                  
+              
                 if isinstance(val, int):
                     xrefs = [val]
                 else:
