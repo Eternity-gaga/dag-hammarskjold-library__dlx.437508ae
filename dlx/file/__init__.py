@@ -38,8 +38,16 @@ class FileExistsIdentifierConflict(FileExistsConflict):
         
         super().__init__()
 
-class FileExistsLanguageConflict(FileExistsConflict):    
+class FileExistsLanguageConflict(FileExistsConflict):
+
     def __init__(self, checksum, existing_identifiers, existing_languages):
+        """Raised when a file with the same checksum exists but has different languages
+        
+        Args:
+            checksum: The MD5 checksum of the file
+            existing_identifiers: List of Identifier objects from the existing file
+            existing_languages: List of language codes from the existing file
+        """
         self.checksum = checksum
         self.desc = 'languages'
         self.existing_identifiers = existing_identifiers
