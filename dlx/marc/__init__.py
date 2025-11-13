@@ -1387,11 +1387,11 @@ class Marc(object):
 
     def to_mrk(self, *tags, language=None, write_id=True):
         record = copy.deepcopy(self) # so as not to alter the original object's data
+    
+        return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
 
         if write_id:
             record.set('001', None, str(record.id))
-        
-        return '\n'.join([field.to_mrk(language=language) for field in record.get_fields()]) + '\n'
 
     def to_str(self, *tags, language=None):
         # non-standard format intended to be human readable
