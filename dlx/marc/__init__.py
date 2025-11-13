@@ -2103,8 +2103,7 @@ class History():
 
 
         for doc in handle.find({'history': {'$elemMatch': query.compile()}}, **kwargs):
-            for version in doc['history']:
-                yield self.record_class(version)
+            pass
 
     @classmethod
     def find_deleted(cls, query: Query, **kwargs) -> typing.Generator[None, CursorType, int]:
