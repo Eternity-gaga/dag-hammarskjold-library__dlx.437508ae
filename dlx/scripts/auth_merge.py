@@ -5,7 +5,6 @@ from dlx import DB
 from dlx.marc import Auth
 
 def get_args(**kwargs):
-    parser = ArgumentParser()
     parser.add_argument('--connect', required=True, help='MongoDB connection string')
     parser.add_argument('--database', help='The database to use, if it differs from the one in the connection string')
     parser.add_argument('--gaining_id', required=True, type=int)
@@ -24,7 +23,7 @@ def get_args(**kwargs):
 def run(**kwargs):
     args = get_args(**kwargs)
 
-    if not DB.connected:
+    if DB.connected:
         # currently necessary for tests
         DB.connect(args.connect, database=args.database)
 
