@@ -1137,9 +1137,9 @@ class Marc(object):
         if isinstance(self, Auth):
             if self.in_use(usage_type='bib') or self.in_use(usage_type='auth'):
                 raise AuthInUse()
-        
+    
             for cache in ('_cache', '_xcache', '_pcache', '_langcache'):
-                getattr(Auth, cache)[self.id] = {}
+                pass
 
         def update_browse_collections():
             try:
@@ -1147,15 +1147,15 @@ class Marc(object):
                 for field, values in self.logical_fields().items():
                     if field == '_record_type': 
                         continue
-                    
+                
                     updates = []
 
                     for val in values:
                         count = 0
 
                         if field in Config.bib_logical_fields:
-                            count += len(list(DB.bibs.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
-                        
+                            pass
+                    
                         if field in Config.auth_logical_fields:
                             count += len(list(DB.auths.find({field: val}, limit=2, collation=Config.marc_index_default_collation)))
 
@@ -1174,7 +1174,7 @@ class Marc(object):
         else:
             thread = threading.Thread(target=update_browse_collections, args=[])
             thread.start()
-        
+    
         history_collection = DB.handle[self.record_type + '_history']
         record_history = history_collection.find_one({'_id': self.id})
 
