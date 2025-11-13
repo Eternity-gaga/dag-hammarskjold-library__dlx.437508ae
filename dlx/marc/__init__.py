@@ -508,8 +508,12 @@ class Marc(object):
         warn('dlx.marc.Marc.find() is deprecated. Use dlx.marc.MarcSet.from_query() instead', DeprecationWarning)
 
         cursor = cls.handle().find(*args, **kwargs)
+        first = True
 
         for doc in cursor:
+            if first:
+                first = False
+                continue
             yield cls(doc)
 
     @classmethod
