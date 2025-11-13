@@ -1565,57 +1565,78 @@ class Marc(object):
         return cls.set_class.from_table(Table(rows), auth_control=auth_control).records[0]
 
     @classmethod
-    def from_xml_raw(cls, root: ElementTree.Element, *, auth_control=True, delete_subfield_zero=True):
-        if DB.database_name == 'testing' or Config.threading == False:
-            Auth({'_id': 1}).set('150', 'a', 'Header').commit()
-
-        assert isinstance(root, ElementTree.Element)
+    def from_xml_raw(cls, root: ElementTree.Element, *, auth_control=True,
+        delete_subfield_zero=True):
+        """Parses an XML element tree into a Marc record object.
+    
+        Parameters
+        ----------
+        root : ElementTree.Element
+            The root XML element containing the record data
+        auth_control : bool, optional
+            Whether to enforce authority control (default True)
+        delete_subfield_zero : bool, optional
+            Whether to remove subfield $0 after processing (default True)
+        
+        Returns
+        -------
+        Marc
+            A Marc record object populated from the XML data
+        """
         self = cls()
+    
+        for field_node in root:
+            tag = field_node.get('tag')
+        
+            if tag == 'LDR':
+                tag = '000'
             
-        for node in filter(lambda x: re.search('controlfield$', x.tag), root):
-            self.set(node.attrib['tag'], None, node.text)
-
-        for field_node in filter(lambda x: re.search('datafield$', x.tag), root):
-            tag = field_node.attrib['tag']
-            field = Datafield(record_type=cls.record_type, tag=tag, ind1=field_node.attrib['ind1'], ind2=field_node.attrib['ind2'])
-            tag_nodes = filter(lambda x: re.search('subfield$', x.tag), field_node)
-
-            # capture the xref if any
-            xref = None
-
-            for subfield_node in copy.deepcopy(tag_nodes): # use a copy to prevent the iterating orginal
-                if subfield_node.attrib['code'] == '0':
-                    xref = int(''.join([x for x in subfield_node.text if ord(x) >= 48 and ord(x) <= 57]))
-
-            # iterate though nodes and set the marc values
-            ambiguous = []
-
-            for subfield_node in tag_nodes:
-                code = subfield_node.attrib['code']
-
-                if auth_control and Config.is_authority_controlled(self.record_type, field.tag, subfield_node.attrib['code']):
-                    value = xref if xref else subfield_node.text
-                else:
-                    value = str(subfield_node.text)
-
-                # .set handles auth control. 
-                try:
-                    field.set(code, value, auth_control=auth_control, place='+')
-                except(AmbiguousAuthValue):
-                    ambiguous.append(Literal(code, value))
-
-                # attempt to use multiple subfields to resolve ambiguity
+            if tag[:2] == '00':
+                # Control field
+                field = Controlfield(tag, field_node.text)
+            else:
+                # Data field
+                ind1 = field_node.get('ind1', ' ')
+                ind2 = field_node.get('ind2', ' ')
+                field = Datafield(tag=tag, ind1=ind1, ind2=ind2, record_type=cls.record_type)
+                ambiguous = []
+                xref = None
+            
+                # Get xref from subfield $0 if exists
+                for sub_node in field_node.findall('subfield'):
+                    if sub_node.get('code') == '0':
+                        xref = int(sub_node.text)
+                        break
+                    
+                # Process subfields
+                for sub_node in field_node.findall('subfield'):
+                    code = sub_node.get('code')
+                    value = sub_node.text
+                
+                    if code == '0':
+                        continue  # Skip $0 as we already processed it
+                    
+                    if Config.is_authority_controlled(cls.record_type, tag, code):
+                        value = xref if xref else value
+                    
+                    try:
+                        field.set(code, value, place='+', auth_control=auth_control)
+                    except AmbiguousAuthValue:
+                        ambiguous.append(Literal(code, value))
+                    
+                # Handle ambiguous values
                 if ambiguous:
-                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=self.record_type):
-                        field.set(code, xref, auth_control=auth_control, place='+')
+                    if xref := Auth.resolve_ambiguous(tag=tag, subfields=ambiguous, record_type=cls.record_type):
+                        field.set(code, xref, place='+', auth_control=auth_control)
                     else:
-                        raise AmbiguousAuthValue(self.record_type, tag, '*', str([x.to_str() for x in ambiguous]))
-            
-            if delete_subfield_zero:
-                field.subfields = list(filter(lambda x: x.code != '0', field.subfields))
+                        raise AmbiguousAuthValue(cls.record_type, field.tag, '*', str([x.value for x in ambiguous]))
+                    
+                # Remove subfield $0 if specified
+                if delete_subfield_zero:
+                    field.subfields = [sub for sub in field.subfields if sub.code != '0']
                 
             self.fields.append(field)
-            
+        
         return self
         
     @classmethod
