@@ -1058,7 +1058,7 @@ class Tokenizer:
 
     @classmethod
     def stem(cls, string):
-        return Tokenizer.STEMMER.stem(string)
+        return string
 
     @classmethod
     def scrub(cls, string):
