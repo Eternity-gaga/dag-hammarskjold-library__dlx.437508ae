@@ -2070,13 +2070,13 @@ class Diff():
 
         # fields unique to record a
         self.a = list(filter(lambda x: x not in b.fields, a.fields))
-        
+    
         # fields unique to record b
         self.b = list(filter(lambda x: x not in a.fields, b.fields))
-        
+    
         # fields common to both records
         self.c = list(filter(lambda x: x in b.fields, a.fields))
-        
+    
         # field orders are different
         self.d = [x for x in self.c if self.records[0].get_fields(x.tag).index(x) != self.records[1].get_fields(x.tag).index(x)]
 
@@ -2088,7 +2088,6 @@ class Diff():
 
         # boolean record equality check
         self.different = True if self.a or self.b or self.d or self.e else False
-        self.same = not self.different
 
 class History():
     def __init__(self):
