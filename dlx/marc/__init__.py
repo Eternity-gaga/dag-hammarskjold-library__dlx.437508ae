@@ -676,7 +676,7 @@ class Marc(object):
         for field in fields:
             if isinstance(field, Controlfield):
                 return
-            
+        
             if not codes:
                 codes = list(set([x.code for x in field.subfields]))
 
