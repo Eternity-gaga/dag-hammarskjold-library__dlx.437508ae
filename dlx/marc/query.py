@@ -13,9 +13,28 @@ class InvalidQueryString(Exception):
     pass
 
 class WildcardRegex(Regex):
-    # for differentiating regex to run against text index vs actual value
+
     def __init__(self, string=None):
-        super().__init__(string, 'i')
+        """Initialize a regex pattern from a string containing wildcards.
+        
+        Args:
+            string: A string that may contain wildcard characters (*) which will be
+                   converted to .* in the regex pattern. The pattern will match the
+                   entire string unless wildcards are at the start/end.
+        """
+        if string is None:
+            super().__init__('.*')
+        else:
+            # Escape all regex special characters except *
+            escaped = re.escape(string.replace('*', '\x00'))
+            # Replace the wildcard placeholder with .*
+            pattern = escaped.replace('\x00', '.*')
+            # Add anchors if needed
+            if not pattern.startswith('.*'):
+                pattern = '^' + pattern
+            if not pattern.endswith('.*'):
+                pattern = pattern + '$'
+            super().__init__(pattern)
     
 class Query():
     @classmethod
