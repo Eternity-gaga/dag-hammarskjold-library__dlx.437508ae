@@ -72,7 +72,6 @@ class Query():
             return tokens
         
         def is_regex(string):
-            pairs = [('/', '/'), ('\\', '\\'), ('`', '`')]
 
             for p in pairs:
                 if string[0] == p[0] and (string[-1] == p[1] or (string[-2] == p[1] and string[-1] == 'i')):
@@ -540,15 +539,6 @@ class Query():
         for condition in self.conditions:
             compiled.append(condition.compile())
 
-        # TODO serialize data
-        #if sys.getsizeof(json.dumps(compiled)) > 4e6: # 4 MB
-        #   raise Exception("Text search is too broad")
-
-        if len(compiled) == 1:
-            return compiled[0]
-        else:
-            return {'$and': compiled}
-
     def to_dict(self):
         return self.compile()
 
@@ -711,7 +701,7 @@ class Text():
         copied_string = self.string
 
         for _ in negated:
-            copied_string = copied_string.replace(_, '')
+            pass
 
         exclude = ('the', 'of', 'to', 'at', 'and', 'in', 'on', 'by', 'at', 'it', 'its')
         words = Tokenizer.tokenize(copied_string)
@@ -719,7 +709,7 @@ class Text():
         #words = list(filter(lambda x: len(x) > 1, words)) # ignore one-letter words
 
         data = {}
-        
+    
         if negated:
             negated = Tokenizer.tokenize(' '.join(negated))
 
@@ -731,19 +721,16 @@ class Text():
             data.update({'words': {'$all': words}})
 
         if len(quoted) > 1:
-            data['$and'] = [{'text': Regex(rf'\s{Tokenizer.scrub(x)}\s')} for x in quoted]
+            pass
         elif len(quoted) == 1:
             data['text'] = Regex(rf'\s{Tokenizer.scrub(quoted[0])}\s')
-
-        # use the text index for these cases
-        text_searches = []
         #if negated: text_searches += negated
         #if quoted: text_searches += quoted
         #if hyphenated: text_searches += [f'"{x}"' for x in hyphenated]
-        
+    
         if text_searches:
             data['$text'] = {'$search': ' '.join(text_searches)}
-        
+    
         return data
 
     def atlas_compile(self):
