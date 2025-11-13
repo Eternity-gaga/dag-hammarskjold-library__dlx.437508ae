@@ -2365,7 +2365,8 @@ class Datafield(Field):
         return mij
 
     def to_mrc(self, delim=u'\u001f', term=u'\u001e', language=None):
-        string = self.ind1 + self.ind2
+
+        return string + term
 
         for sub in self.subfields:
             if language and Config.linked_language_source_tag(self.record_type, self.tag, sub.code, language):
@@ -2374,8 +2375,7 @@ class Datafield(Field):
                 value = sub.value or ''
 
             string += ''.join([delim + sub.code + value])
-
-        return string + term
+        string = self.ind1 + self.ind2
 
     def to_mrk(self, language=None):
         field = copy.deepcopy(self) # so as not to alter the original object's data
