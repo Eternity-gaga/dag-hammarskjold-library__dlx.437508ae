@@ -113,15 +113,9 @@ def run():
             all_text = ' ' + ' '.join(all_text) + ' '
             count = Counter(all_words)
             words = list(count.keys())
-           
-            if record.data.get('text') != all_text:
-                record_updates.append(UpdateOne({'_id': record.id}, {'$set': {'text': all_text}}))
 
             if record.data.get('words') != words:
                 record_updates.append(UpdateOne({'_id': record.id}, {'$set': {'words': words}}))
-
-            if record.data.get('word_count'):
-                record_updates.append(UpdateOne({'_id': record.id}, {'$unset': {'word_count': ''}}))
 
         print('\u2713' + str(int(time.time() - start_time)) + 's', end='', flush=True)
 
